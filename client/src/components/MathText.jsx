@@ -1,6 +1,7 @@
 import React from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
+import LatexFigure from './LatexFigure';
 
 const renderMath = (text) => {
   // Tách chuỗi theo công thức $$...$$ (display mode) và $...$ (inline mode)
@@ -55,24 +56,16 @@ const renderMath = (text) => {
 const MathText = React.memo(({ text = '', className = '' }) => {
   if (!text) return null;
 
-  // Khối ```svg ... ``` được vẽ thành hình; ảnh SVG không chạy script nên an toàn hơn chèn HTML thô.
-  const parts = text.split(/(```svg[\s\S]*?```)/gi);
+  // Khối ```latex ... ``` (TikZ) được biên dịch thành hình SVG ở server.
+  const parts = text.split(/(```(?:latex|tikz)[\s\S]*?```)/gi);
 
   return (
     <span className={`math-text-wrapper inline-block ${className}`} style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
       {parts.map((part, idx) => {
-        if (part.toLowerCase().startsWith('```svg')) {
-          const code = part.replace(/^```svg\s*/i, '').replace(/```$/, '').trim();
+        if (/^```(?:latex|tikz)/i.test(part)) {
+          const code = part.replace(/^```(?:latex|tikz)\s*/i, '').replace(/```$/, '').trim();
           if (!code) return null;
-          return (
-            <span key={idx} className="my-3 block overflow-x-auto">
-              <img
-                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(code)}`}
-                alt="Hình vẽ"
-                className="mx-auto block h-auto max-w-full rounded-lg border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-700"
-              />
-            </span>
-          );
+          return <LatexFigure key={idx} code={code} />;
         }
         return <React.Fragment key={idx}>{renderMath(part)}</React.Fragment>;
       })}

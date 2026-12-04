@@ -7,6 +7,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const mongoose = require('mongoose');
+const tex2svg = require('node-tikzjax').default;
 
 // ==========================================
 // KẾT NỐI MONGODB ATLAS CLOUD
@@ -55,7 +56,8 @@ const postSchema = new mongoose.Schema({
     question: { type: String, required: true }, // Nội dung câu hỏi (hỗ trợ KaTeX)
     options: [{ type: String }], // Các lựa chọn cho dạng multiple_choice (vd: ["A. x=1", "B. x=2"])
     correctOption: { type: Number, default: 0 }, // Lưu index của đáp án trắc nghiệm đúng
-    correctAnswer: { type: String, default: '' }, // Đáp án cho true_false ('true'/'false') hoặc short_answer
+    correctAnswer: { type: String, default: '' }, // Đáp án cho dạng short_answer
+    correctAnswers: [{ type: Boolean }], // 4 đáp án Đúng/Sai cho các ý a, b, c, d
     explanation: { type: String, default: '' } // Lời giải chi tiết
   }],
 
@@ -177,7 +179,62 @@ const lookupLimiter = rateLimit({
   message: { error: 'Thao tác quá nhanh. Vui lòng thử lại sau 1 phút.' }
 });
 
+const latexLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000,
+  max: 30,
+  message: { success: false, message: 'Vẽ hình quá nhanh. Vui lòng thử lại sau 1 phút.' }
+});
+
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use('/tikz-fonts', express.static(path.join(__dirname, 'node_modules', 'node-tikzjax', 'css')));
+
+// API BIÊN DỊCH LATEX/TIKZ THÀNH SVG (có cache để không biên dịch lại)
+const latexCache = new Map();
+let latexQueue = Promise.resolve();
+
+async function renderLatex(code) {
+  if (latexCache.has(code)) return latexCache.get(code);
+
+  const documentMatch = code.match(/\\begin\{document\}([\s\S]*?)\\end\{document\}/);
+  const preamblePattern = /\\(?:usepackage|usetikzlibrary)(?:\[[^\]]*\])?\{[^}]*\}/g;
+  const preamble = (code.match(preamblePattern) || []).join('\n');
+  const body = documentMatch
+    ? documentMatch[1]
+    : code.replace(/\\documentclass(?:\[[^\]]*\])?\{[^}]*\}/g, '').replace(preamblePattern, '');
+  const source = `\\begin{document}\n${body}\n\\end{document}`;
+
+  // node-tikzjax không chạy song song an toàn, nên xếp hàng từng hình.
+  const task = latexQueue.then(() => tex2svg(source, {
+    showConsole: false,
+    addToPreamble: preamble,
+    embedFontCss: true,
+    fontCssUrl: '/tikz-fonts/fonts.css'
+  }));
+  latexQueue = task.catch(() => {});
+
+  const svg = await task;
+  if (latexCache.size >= 100) latexCache.delete(latexCache.keys().next().value);
+  latexCache.set(code, svg);
+  return svg;
+}
+
+app.post('/api/render-latex', latexLimiter, async (req, res) => {
+  const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+  if (!code) {
+    return res.status(400).json({ success: false, message: 'Chưa có mã LaTeX.' });
+  }
+  if (code.length > 5000) {
+    return res.status(413).json({ success: false, message: 'Mã LaTeX quá dài (tối đa 5000 ký tự).' });
+  }
+
+  try {
+    const svg = await renderLatex(code);
+    res.json({ success: true, svg });
+  } catch (error) {
+    console.error('Lỗi biên dịch LaTeX:', error.message);
+    res.status(422).json({ success: false, message: 'Mã LaTeX không hợp lệ. Kiểm tra lại lệnh \\begin{tikzpicture}...' });
+  }
+});
 
 // API UPLOAD FILE LÊN CLOUDINARY
 app.post('/api/upload', authenticateAdmin, upload.single('file'), (req, res) => {

@@ -17,6 +17,27 @@ const optionButtonClass = (isSubmitted, isSelected, isCorrectOption) => {
   return 'bg-white border-slate-300 text-slate-700 hover:bg-slate-100 dark:bg-slate-700/50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700';
 };
 
+const getTrueFalseAnswers = (quiz) => {
+  if (Array.isArray(quiz.correctAnswers) && quiz.correctAnswers.length === 4) {
+    return quiz.correctAnswers;
+  }
+  return [true, true, true, true];
+};
+
+const isAnswerComplete = (quiz, answer) => {
+  if (quiz.type === 'true_false') {
+    return Array.isArray(answer) && answer.length === 4 && answer.every(Boolean);
+  }
+  return Boolean(answer);
+};
+
+const countCorrectStatements = (quiz, answer) => {
+  if (!Array.isArray(answer)) return 0;
+  return getTrueFalseAnswers(quiz).reduce((count, correct, idx) => {
+    return count + (normalize(answer[idx]) === (correct ? 'true' : 'false') ? 1 : 0);
+  }, 0);
+};
+
 export default function QuizInteractive({ quizzes }) {
   const [userAnswers, setUserAnswers] = useState({});
   const [submitted, setSubmitted] = useState({});
@@ -27,6 +48,9 @@ export default function QuizInteractive({ quizzes }) {
     if (quiz.type === 'multiple_choice') {
       return normalize(answer) === String.fromCharCode(97 + Number(quiz.correctOption || 0));
     }
+    if (quiz.type === 'true_false') {
+      return countCorrectStatements(quiz, answer) === 4;
+    }
     return normalize(answer) === normalize(quiz.correctAnswer);
   };
 
@@ -35,8 +59,16 @@ export default function QuizInteractive({ quizzes }) {
     setUserAnswers(prev => ({ ...prev, [quizId]: val }));
   };
 
+  const handleStatementSelect = (quizId, statementIdx, val) => {
+    if (submitted[quizId]) return;
+    setUserAnswers(prev => {
+      const answers = Array.isArray(prev[quizId]) ? [...prev[quizId]] : ['', '', '', ''];
+      answers[statementIdx] = val;
+      return { ...prev, [quizId]: answers };
+    });
+  };
+
   const handleCheck = (quizId) => {
-    if (!userAnswers[quizId]) return;
     setSubmitted(prev => ({ ...prev, [quizId]: true }));
   };
 
@@ -56,9 +88,13 @@ export default function QuizInteractive({ quizzes }) {
         {quizzes.map((q, idx) => {
           const qId = q.id || q._id || String(idx);
           const isSubmitted = submitted[qId];
-          const userAns = userAnswers[qId] || '';
-          const correctAns = normalize(q.correctAnswer);
-          const isCorrect = isCorrectAnswer(q, userAns);
+          const rawAnswer = userAnswers[qId];
+          const userAns = rawAnswer || '';
+          const isCorrect = isCorrectAnswer(q, rawAnswer);
+          const correctCount = countCorrectStatements(q, rawAnswer);
+          const answered = isAnswerComplete(q, rawAnswer);
+          const trueFalseAnswers = getTrueFalseAnswers(q);
+          const statements = q.options?.length === 4 ? q.options : ['', '', '', ''];
 
           return (
             <div key={qId} className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
@@ -74,7 +110,8 @@ export default function QuizInteractive({ quizzes }) {
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 border border-rose-300 dark:bg-rose-500/20 dark:text-rose-400 dark:border-rose-500/30">
-                      <XCircle className="w-3.5 h-3.5" /> Chưa đúng
+                      <XCircle className="w-3.5 h-3.5" />
+                      {q.type === 'true_false' ? `Đúng ${correctCount}/4 ý` : 'Chưa đúng'}
                     </span>
                   )
                 )}
@@ -86,7 +123,8 @@ export default function QuizInteractive({ quizzes }) {
                   {q.options?.map((opt, oIdx) => {
                     const optKey = String.fromCharCode(65 + oIdx); // A, B, C, D
                     const isSelected = userAns === optKey;
-                    const isCorrectOption = normalize(optKey) === correctAns;
+                    const isCorrectOption = normalize(optKey) === normalize(q.correctAnswer) ||
+                      oIdx === Number(q.correctOption || 0);
 
                     return (
                       <button
@@ -120,23 +158,38 @@ export default function QuizInteractive({ quizzes }) {
                 </div>
               )}
 
-              {/* Dạng 3: Đúng / Sai (True / False) */}
+              {/* Dạng 3: Đúng / Sai 4 ý theo format Bộ GD&ĐT */}
               {q.type === 'true_false' && (
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  {[{ value: 'true', label: 'Đúng' }, { value: 'false', label: 'Sai' }].map((opt) => {
-                    const isSelected = userAns === opt.value;
-                    const isCorrectOption = correctAns === opt.value;
+                <div className="space-y-2 pt-1">
+                  {statements.map((statement, sIdx) => {
+                    const selected = Array.isArray(rawAnswer) ? rawAnswer[sIdx] : '';
+                    const correctValue = trueFalseAnswers[sIdx] ? 'true' : 'false';
 
                     return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        disabled={isSubmitted}
-                        onClick={() => handleSelect(qId, opt.value)}
-                        className={`justify-center px-3.5 py-2.5 rounded-lg border text-xs transition duration-150 flex items-center gap-2 ${optionButtonClass(isSubmitted, isSelected, isCorrectOption)}`}
-                      >
-                        {opt.label}
-                      </button>
+                      <div key={sIdx} className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/40 p-2.5 space-y-2">
+                        <div className="flex gap-2 text-xs text-slate-800 dark:text-slate-200">
+                          <span className="font-bold text-indigo-600 dark:text-indigo-400">{'abcd'[sIdx]})</span>
+                          <MathText text={statement} />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {[{ value: 'true', label: 'Đúng' }, { value: 'false', label: 'Sai' }].map((opt) => {
+                            const isSelected = selected === opt.value;
+                            const isCorrectOption = correctValue === opt.value;
+
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                disabled={isSubmitted}
+                                onClick={() => handleStatementSelect(qId, sIdx, opt.value)}
+                                className={`justify-center px-2 py-1.5 rounded-md border text-[11px] transition duration-150 ${optionButtonClass(isSubmitted, isSelected, isCorrectOption)}`}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     );
                   })}
                 </div>
@@ -146,7 +199,7 @@ export default function QuizInteractive({ quizzes }) {
                 {!isSubmitted ? (
                   <button
                     type="button"
-                    disabled={!userAns}
+                    disabled={!answered}
                     onClick={() => handleCheck(qId)}
                     className="ml-auto px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded-lg text-xs font-semibold transition"
                   >
