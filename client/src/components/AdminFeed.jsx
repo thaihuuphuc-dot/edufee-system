@@ -3,7 +3,7 @@ import MathText from './MathText';
 import GeoGebraEmbed from './GeoGebraEmbed';
 import QuizInteractive from './QuizInteractive';
 
-// Mẫu hình dùng gói có sẵn trong bundle node-tikzjax (không có tkz-euclide/fillbetween).
+// Mẫu hình: TikZ core/pgfplots luôn chạy; tkz-euclide, fillbetween, tiếng Việt cần TeX Live/MiKTeX trên server.
 const FIGURE_TEMPLATES = [
   {
     id: 'table',
@@ -89,6 +89,40 @@ $y$ & 2 & 3 \\\hline
 \draw[thick] (O) circle (2);
 \draw[thick] (O)--(2,0) node[midway, below] {$R$};
 \fill (O) circle (1.5pt) node[below left] {$O$};
+\end{tikzpicture}`
+  },
+  {
+    id: 'tkz',
+    label: 'Hình học nâng cao (tkz-euclide)',
+    code: String.raw`\usepackage{tkz-euclide}
+\begin{tikzpicture}[scale=1.2]
+\tkzDefPoint(0,0){A}
+\tkzDefPoint(4,0){B}
+\tkzDefPoint(1.5,3){C}
+\tkzDrawPolygon(A,B,C)
+\tkzDefMidPoint(A,B)\tkzGetPoint{M}
+\tkzDrawSegment(C,M)
+\tkzLabelPoints[below](A,B)
+\tkzLabelPoints[above](C)
+\tkzLabelPoints[below](M)
+\tkzMarkAngle[size=0.7](B,A,C)
+\tkzMarkAngle[size=0.6](A,B,C)
+\node at (1.7,1.6) {Tam giác ABC};
+\end{tikzpicture}`
+  },
+  {
+    id: 'fillbetween',
+    label: 'Diện tích giữa hai đồ thị',
+    code: String.raw`\usepackage{pgfplots}
+\usepgfplotslibrary{fillbetween}
+\pgfplotsset{compat=1.18}
+\begin{tikzpicture}
+\begin{axis}[axis lines=middle, xlabel={$x$}, ylabel={$y$},
+  domain=-2:2, samples=120, width=8cm, height=6cm]
+\addplot[name path=A, blue, thick] {x^2};
+\addplot[name path=B, red, thick] {2};
+\addplot[blue!20] fill between[of=A and B];
+\end{axis}
 \end{tikzpicture}`
   }
 ];
@@ -477,8 +511,8 @@ const AdminFeed = ({ adminToken }) => {
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Hỗ trợ: pgfplots (đồ thị/axis/addplot, biểu đồ cột), tikz-3dplot (hình không gian), node, bảng tabular/matrix; thư viện TikZ: calc, angles, quotes, intersections, patterns, positioning, shapes, decorations.
                 </p>
-                <p className="text-[11px] text-amber-600 dark:text-amber-400">
-                  Chưa hỗ trợ: tkz-euclide, fillbetween, chữ Việt có dấu trong hình. Nhãn nên viết không dấu hoặc dùng $A, B, C$.
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Server có TeX Live/MiKTeX (latex + dvisvgm): hỗ trợ thêm tkz-euclide, fillbetween và chữ Việt có dấu. Nếu thiếu, các mục này sẽ báo lỗi.
                 </p>
               </div>
 

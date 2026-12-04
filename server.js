@@ -1,13 +1,18 @@
 const express = require('express');
 const cors = require('cors');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
 const rateLimit = require('express-rate-limit');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const mongoose = require('mongoose');
 const tex2svg = require('node-tikzjax').default;
+
+const execFileAsync = promisify(execFile);
 
 // ==========================================
 // KẾT NỐI MONGODB ATLAS CLOUD
@@ -191,6 +196,10 @@ app.use('/tikz-fonts', express.static(path.join(__dirname, 'node_modules', 'node
 // API BIÊN DỊCH LATEX/TIKZ THÀNH SVG (có cache để không biên dịch lại)
 const latexCache = new Map();
 let latexQueue = Promise.resolve();
+const TIKZ_LIBRARIES = 'arrows.meta,calc,angles,quotes,intersections,patterns,positioning,shapes.geometric,matrix,decorations.markings,decorations.pathreplacing,3d,perspective,through,fit,backgrounds';
+// tkz-euclide, fillbetween (pgfplots library) và tiếng Việt có dấu cần TeX Live/MiKTeX đầy đủ.
+const LATEX_REQUIRES_FULL = /\\usepackage(?:\[[^\]]*\])?\{tkz-|\\usepackage(?:\[[^\]]*\])?\{pgf-pie\}|\\usepgfplotslibrary\b|[\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u1EF9]/;
+let fullTeXAvailable;
 
 function latexInputError(message) {
   const error = new Error(message);
@@ -198,15 +207,66 @@ function latexInputError(message) {
   return error;
 }
 
-async function renderLatex(code) {
-  // Bundle node-tikzjax chỉ có TeX core + pgfplots; báo rõ gói không có thay vì lỗi chung.
-  if (/\\usepackage(?:\[[^\]]*\])?\{tkz-(?:euclide|tab)\}|\\usepackage(?:\[[^\]]*\])?\{pgf-pie\}|\\usepgfplotslibrary\b/.test(code)) {
-    throw latexInputError('Gói này chưa có trong trình vẽ. Dùng TikZ core (calc, angles, quotes, intersections, patterns) và pgfplots cơ bản; xem mẫu hình có sẵn.');
+async function hasFullTeX() {
+  if (fullTeXAvailable !== undefined) return fullTeXAvailable;
+  try {
+    await execFileAsync('latex', ['--version'], { timeout: 5000 });
+    await execFileAsync('dvisvgm', ['--version'], { timeout: 5000 });
+    fullTeXAvailable = true;
+  } catch {
+    fullTeXAvailable = false;
   }
-  if (/[\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u1EF9]/.test(code)) {
-    throw latexInputError('Hình TikZ chưa hỗ trợ chữ Việt có dấu. Dùng nhãn không dấu hoặc công thức toán $A, B, C$.');
-  }
+  if (fullTeXAvailable) console.log('✅ Dùng LaTeX/MiKTeX đầy đủ để vẽ hình.');
+  else console.log('ℹ️ Không thấy latex/dvisvgm, dùng node-tikzjax (thiếu tkz-euclide, fillbetween, tiếng Việt).');
+  return fullTeXAvailable;
+}
 
+function buildStandaloneSource(code) {
+  if (/\\begin\{document\}/.test(code)) return code;
+
+  const firstEnv = code.search(/\\begin\{(?:tikzpicture|axis|polaraxis|semilogxaxis|semilogyaxis|loglogaxis|tikzcd|circuitikz)\b/);
+  const splitAt = firstEnv >= 0 ? firstEnv : 0;
+  const preamble = code.slice(0, splitAt).trim();
+  const body = code.slice(splitAt).trim();
+  const usesPgfplots = /\\begin\{(?:axis|polaraxis|semilogxaxis|semilogyaxis|loglogaxis)\}|\\addplot\b|\\pgfplotstableread\b|\\usepgfplotslibrary\b/.test(code)
+    || /\\usepackage(?:\[[^\]]*\])?\{pgfplots\}/.test(code);
+  const usesTkz = /\\tkz[A-Z]/.test(code);
+  const usesVietnamese = /[\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u1EF9]/.test(code);
+
+  return [
+    '\\documentclass[border=2pt]{standalone}',
+    usesVietnamese ? '\\usepackage[utf8]{inputenc}\n\\usepackage[T5]{fontenc}' : '',
+    '\\usepackage{amsmath,amssymb}',
+    '\\usepackage{tikz}',
+    `\\usetikzlibrary{${TIKZ_LIBRARIES}}`,
+    usesPgfplots ? '\\usepackage{pgfplots}' : '',
+    usesTkz ? '\\usepackage{tkz-euclide}' : '',
+    preamble,
+    '\\begin{document}',
+    body,
+    '\\end{document}'
+  ].filter(Boolean).join('\n');
+}
+
+async function renderLatexFull(code) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'edufee-tex-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'input.tex'), buildStandaloneSource(code), 'utf8');
+    await execFileAsync('latex', ['-interaction=nonstopmode', '-halt-on-error', '-no-shell-escape', 'input.tex'], { cwd: dir, timeout: 30000, maxBuffer: 1e7 });
+    await execFileAsync('dvisvgm', ['--no-fonts', '--exact', 'input.dvi', '-o', 'output.svg'], { cwd: dir, timeout: 30000, maxBuffer: 1e7 });
+    return fs.readFileSync(path.join(dir, 'output.svg'), 'utf8')
+      .replace(/^<\?xml[^>]*\?>\s*/i, '')
+      .replace(/<!DOCTYPE[^>]*>\s*/i, '');
+  } catch (error) {
+    const log = `${error.stdout || ''}\n${error.stderr || ''}`;
+    const line = log.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('!')).pop();
+    throw latexInputError(line ? `LaTeX lỗi: ${line.slice(1).trim().slice(0, 200)}` : 'Không biên dịch được hình LaTeX. Kiểm tra cú pháp.');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function renderLatexTikzJax(code) {
   // node-tikzjax bundle hỗ trợ pgfplots tối đa compat=1.16
   code = code.replace(/compat\s*=\s*(1\.(1[7-9]|[2-9]\d)|[2-9](?:\.\d+)?)/g, 'compat=1.16');
   const needsPgfplots = /\\begin\{axis\}|\\begin\{semilogxaxis\}|\\begin\{semilogyaxis\}|\\begin\{loglogaxis\}|\\addplot\b|\\pgfplotstableread\b/.test(code)
@@ -215,8 +275,6 @@ async function renderLatex(code) {
   const needs3d = /\\(?:tdplotsetmaincoords|tdplot_main_coords|tdplotsetrotatedcoords)\b/.test(code)
     && !/\\usepackage(?:\[[^\]]*\])?\{tikz-3dplot\}/.test(code);
   if (needs3d) code = '\\usepackage{tikz-3dplot}\n' + code;
-
-  if (latexCache.has(code)) return latexCache.get(code);
 
   const documentMatch = code.match(/\\begin\{document\}([\s\S]*?)\\end\{document\}/);
   const preamblePattern = /\\(?:usepackage|usetikzlibrary|pgfplotsset)(?:\[[^\]]*\])?\{[^}]*\}/g;
@@ -230,14 +288,37 @@ async function renderLatex(code) {
   const task = latexQueue.then(() => tex2svg(source, {
     showConsole: false,
     addToPreamble: preamble,
-    // Nạp sẵn thư viện TikZ phổ thông để giáo viên không phải khai báo.
-    tikzLibraries: 'arrows.meta,calc,angles,quotes,intersections,patterns,positioning,shapes.geometric,matrix,decorations.markings,decorations.pathreplacing,3d,perspective,through,fit,backgrounds',
+    tikzLibraries: TIKZ_LIBRARIES,
     embedFontCss: true,
     fontCssUrl: '/tikz-fonts/fonts.css'
   }));
   latexQueue = task.catch(() => {});
+  return task;
+}
 
-  const svg = await task;
+async function renderLatex(code) {
+  if (latexCache.has(code)) return latexCache.get(code);
+
+  let svg;
+  if (await hasFullTeX()) {
+    try {
+      svg = await renderLatexFull(code);
+    } catch (error) {
+      // Gói hiếm/máy thiếu package: thử lại bằng bundle tikzjax trước khi báo lỗi.
+      if (LATEX_REQUIRES_FULL.test(code)) throw error;
+      try {
+        svg = await renderLatexTikzJax(code);
+      } catch {
+        throw error;
+      }
+    }
+  } else {
+    if (LATEX_REQUIRES_FULL.test(code)) {
+      throw latexInputError('Hình này cần TeX Live/MiKTeX (tkz-euclide, fillbetween, tiếng Việt có dấu) nhưng server chưa cài latex/dvisvgm.');
+    }
+    svg = await renderLatexTikzJax(code);
+  }
+
   if (latexCache.size >= 100) latexCache.delete(latexCache.keys().next().value);
   latexCache.set(code, svg);
   return svg;
