@@ -314,7 +314,7 @@ async function renderLatex(code) {
     }
   } else {
     if (LATEX_REQUIRES_FULL.test(code)) {
-      throw latexInputError('Hình này cần TeX Live/MiKTeX (tkz-euclide, fillbetween, tiếng Việt có dấu) nhưng server chưa cài latex/dvisvgm.');
+      throw latexInputError('Hình này cần TeX Live/MiKTeX (tkz-euclide, fillbetween, tiếng Việt có dấu) nhưng server chưa có latex/dvisvgm. Cài trên Linux: sudo apt install texlive-latex-extra texlive-pictures texlive-lang-other dvisvgm; rồi restart server.');
     }
     svg = await renderLatexTikzJax(code);
   }
