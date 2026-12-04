@@ -51,11 +51,11 @@ const postSchema = new mongoose.Schema({
   // 2. Kho Bài tập Interactive (Quiz)
   quizzes: [{
     id: { type: String, default: () => new mongoose.Types.ObjectId().toString() },
-    type: { type: String, enum: ['multiple_choice', 'short_answer'], default: 'multiple_choice' },
+    type: { type: String, enum: ['multiple_choice', 'true_false', 'short_answer'], default: 'multiple_choice' },
     question: { type: String, required: true }, // Nội dung câu hỏi (hỗ trợ KaTeX)
     options: [{ type: String }], // Các lựa chọn cho dạng multiple_choice (vd: ["A. x=1", "B. x=2"])
     correctOption: { type: Number, default: 0 }, // Lưu index của đáp án trắc nghiệm đúng
-    correctAnswer: { type: String, default: '' }, // Đáp án đúng cho dạng short_answer
+    correctAnswer: { type: String, default: '' }, // Đáp án cho true_false ('true'/'false') hoặc short_answer
     explanation: { type: String, default: '' } // Lời giải chi tiết
   }],
 

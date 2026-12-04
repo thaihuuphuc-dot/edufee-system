@@ -71,7 +71,7 @@ const AdminFeed = ({ adminToken }) => {
         question: '',
         options: ['', '', '', ''],
         correctOption: 0,
-        correctAnswer: '',
+        correctAnswer: 'true',
         explanation: ''
       }
     ]);
@@ -240,7 +240,7 @@ const AdminFeed = ({ adminToken }) => {
   };
 
   return (
-    <div className="admin-feed-container space-y-6 max-w-6xl mx-auto p-4 md:p-6 bg-slate-50 dark:bg-slate-950/80 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-sm transition-colors duration-200">
+    <div className="admin-feed-container space-y-6 max-w-7xl mx-auto p-4 md:p-6 bg-slate-50 dark:bg-slate-950/80 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-sm transition-colors duration-200">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-200 dark:border-slate-800 pb-3 gap-3">
         <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
           ✍️ Quản Lý Bài Giảng & Quiz Interactive
@@ -319,14 +319,17 @@ const AdminFeed = ({ adminToken }) => {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">Nội dung (Công thức KaTeX)</label>
+                <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">Nội dung (KaTeX + Hình vẽ SVG)</label>
                 <textarea
-                  rows={5}
-                  placeholder="Nhập nội dung... Dùng $f(x) = x^2$ hoặc $$ \int_0^1 x dx $$"
+                  rows={6}
+                  placeholder={'Nhập nội dung... Dùng $f(x) = x^2$ hoặc $$ \\int_0^1 x dx $$\nVẽ hình: bọc mã SVG trong khối ```svg ... ```'}
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400 dark:placeholder-slate-500"
                 />
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Vẽ hình bằng mã SVG: <code className="px-1 rounded bg-slate-200 dark:bg-slate-700">{'```svg ... ```'}</code>
+                </p>
               </div>
 
               {/* GeoGebra Material ID */}
@@ -407,10 +410,15 @@ const AdminFeed = ({ adminToken }) => {
                       />
                       <select
                         value={quiz.type}
-                        onChange={(e) => handleQuizChange(qIdx, 'type', e.target.value)}
+                        onChange={(e) => {
+                          const nextType = e.target.value;
+                          handleQuizChange(qIdx, 'type', nextType);
+                          handleQuizChange(qIdx, 'correctAnswer', nextType === 'true_false' ? 'true' : '');
+                        }}
                         className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 cursor-pointer"
                       >
                         <option value="multiple_choice">Trắc nghiệm</option>
+                        <option value="true_false">Đúng / Sai</option>
                         <option value="short_answer">Điền đáp số</option>
                       </select>
                     </div>
@@ -453,6 +461,23 @@ const AdminFeed = ({ adminToken }) => {
                       </div>
                     )}
 
+                    {quiz.type === 'true_false' && (
+                      <div className="flex gap-4 pt-1">
+                        {[{ value: 'true', label: 'Đúng' }, { value: 'false', label: 'Sai' }].map((opt) => (
+                          <label key={opt.value} className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                            <input
+                              type="radio"
+                              name={`tf-correct-${qIdx}`}
+                              checked={(quiz.correctAnswer || 'true') === opt.value}
+                              onChange={() => handleQuizChange(qIdx, 'correctAnswer', opt.value)}
+                              className="text-emerald-600 focus:ring-emerald-500"
+                            />
+                            {opt.label}
+                          </label>
+                        ))}
+                      </div>
+                    )}
+
                     <div className="pt-1">
                       <input
                         type="text"
@@ -478,7 +503,7 @@ const AdminFeed = ({ adminToken }) => {
             {/* Live Preview */}
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-3 flex flex-col shadow-sm">
               <h3 className="text-lg font-bold text-emerald-600 dark:text-emerald-400 border-b border-slate-100 dark:border-slate-800 pb-2">
-                👁️ Live KaTeX, GeoGebra & Quiz Preview
+                👁️ Live KaTeX, Hình SVG, GeoGebra & Quiz Preview
               </h3>
               <div className="flex-1 bg-slate-50 dark:bg-slate-950/60 rounded-xl p-4 border border-slate-200 dark:border-slate-800 overflow-y-auto max-h-[650px] space-y-3">
                 <h4 className="text-lg font-bold text-slate-900 dark:text-slate-100">{title || 'Chưa có tiêu đề'}</h4>
