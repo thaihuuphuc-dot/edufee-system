@@ -1,7 +1,97 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import MathText from './MathText';
 import GeoGebraEmbed from './GeoGebraEmbed';
 import QuizInteractive from './QuizInteractive';
+
+// Mẫu hình dùng gói có sẵn trong bundle node-tikzjax (không có tkz-euclide/fillbetween).
+const FIGURE_TEMPLATES = [
+  {
+    id: 'table',
+    label: 'Bảng số liệu',
+    code: String.raw`\begin{tikzpicture}
+\node[draw, inner sep=6pt] {\begin{tabular}{|c|c|c|}\hline
+$x$ & 0 & 1 \\\hline
+$y$ & 2 & 3 \\\hline
+\end{tabular}};
+\end{tikzpicture}`
+  },
+  {
+    id: 'graph',
+    label: 'Đồ thị hàm số',
+    code: String.raw`\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+\begin{tikzpicture}
+\begin{axis}[axis lines=middle, xlabel={$x$}, ylabel={$y$},
+  domain=-3:3, samples=120, width=8cm, height=6cm, grid=both,
+  grid style={gray!20}, legend pos=north west]
+\addplot[blue, thick] {x^2-2*x-1};
+\addlegendentry{$y=x^2-2x-1$}
+\end{axis}
+\end{tikzpicture}`
+  },
+  {
+    id: 'bar',
+    label: 'Biểu đồ cột',
+    code: String.raw`\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+\begin{tikzpicture}
+\begin{axis}[ybar, bar width=16pt, ymin=0,
+  xlabel={$t$}, ylabel={$y$}, nodes near coords,
+  symbolic x coords={2023,2024,2025}, xtick=data]
+\addplot coordinates {(2023,7) (2024,8) (2025,9)};
+\end{axis}
+\end{tikzpicture}`
+  },
+  {
+    id: 'plane',
+    label: 'Hình học phẳng (góc, trung tuyến)',
+    code: String.raw`\usetikzlibrary{angles,quotes,calc}
+\begin{tikzpicture}[scale=1.2]
+\coordinate (A) at (0,0);
+\coordinate (B) at (4,0);
+\coordinate (C) at (1.5,3);
+\draw[thick] (A)--(B)--(C)--cycle;
+\pic[draw,"$\alpha$",angle radius=8mm] {angle=C--A--B};
+\pic[draw,"$\beta$",angle radius=7mm] {angle=A--B--C};
+\pic[draw,"$\gamma$",angle radius=9mm] {angle=B--C--A};
+\coordinate (M) at ($(A)!0.5!(B)$);
+\draw[thick, red] (C)--(M) node[midway, above right] {$m$};
+\node[below left] at (A) {$A$};
+\node[below right] at (B) {$B$};
+\node[above] at (C) {$C$};
+\node[below] at (M) {$M$};
+\end{tikzpicture}`
+  },
+  {
+    id: 'space',
+    label: 'Hình học không gian (tứ diện)',
+    code: String.raw`\usepackage{tikz-3dplot}
+\tdplotsetmaincoords{70}{110}
+\begin{tikzpicture}[tdplot_main_coords, scale=1.2]
+\coordinate (A) at (0,0,0);
+\coordinate (B) at (3,0,0);
+\coordinate (C) at (0,3,0);
+\coordinate (D) at (0,0,3);
+\draw[thick] (A)--(B)--(C)--cycle;
+\draw[thick] (A)--(D) (B)--(D) (C)--(D);
+\draw[dashed] (A)--(C);
+\node[below] at (A) {$A$};
+\node[below] at (B) {$B$};
+\node[right] at (C) {$C$};
+\node[above] at (D) {$D$};
+\end{tikzpicture}`
+  },
+  {
+    id: 'circle',
+    label: 'Đường tròn',
+    code: String.raw`\begin{tikzpicture}[scale=1.2]
+\coordinate (O) at (0,0);
+\draw[thick] (O) circle (2);
+\draw[thick] (O)--(2,0) node[midway, below] {$R$};
+\fill (O) circle (1.5pt) node[below left] {$O$};
+\end{tikzpicture}`
+  }
+];
 
 const AdminFeed = ({ adminToken }) => {
   const [activeTab, setActiveTab] = useState('feed'); // 'feed' | 'submissions'
@@ -15,6 +105,20 @@ const AdminFeed = ({ adminToken }) => {
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState({ type: '', text: '' });
+  const contentRef = useRef(null);
+
+  const insertFigure = (latex) => {
+    const block = '```latex\n' + latex + '\n```\n';
+    const el = contentRef.current;
+    const start = el ? el.selectionStart : content.length;
+    const end = el ? el.selectionEnd : content.length;
+    setContent(content.slice(0, start) + block + content.slice(end));
+    requestAnimationFrame(() => {
+      if (!el) return;
+      el.focus();
+      el.selectionStart = el.selectionEnd = start + block.length;
+    });
+  };
 
   // State GeoGebra & Quizzes
   const [geogebraId, setGeogebraId] = useState('');
@@ -343,8 +447,24 @@ const AdminFeed = ({ adminToken }) => {
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">Nội dung (KaTeX + Hình vẽ LaTeX/TikZ)</label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">Nội dung (KaTeX + Hình vẽ LaTeX/TikZ)</label>
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      const tpl = FIGURE_TEMPLATES.find((t) => t.id === e.target.value);
+                      if (tpl) insertFigure(tpl.code);
+                    }}
+                    className="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[11px] font-semibold cursor-pointer"
+                  >
+                    <option value="">+ Chèn mẫu hình</option>
+                    {FIGURE_TEMPLATES.map((t) => (
+                      <option key={t.id} value={t.id}>{t.label}</option>
+                    ))}
+                  </select>
+                </div>
                 <textarea
+                  ref={contentRef}
                   rows={6}
                   placeholder={'Nhập nội dung... Dùng $f(x) = x^2$ hoặc $$ \\int_0^1 x dx $$\nVẽ hình: bọc mã LaTeX/TikZ trong khối ```latex ... ```'}
                   value={content}
@@ -355,7 +475,10 @@ const AdminFeed = ({ adminToken }) => {
                   Vẽ hình bằng LaTeX/TikZ: <code className="px-1 rounded bg-slate-200 dark:bg-slate-700">{'```latex ... ```'}</code>
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Hỗ trợ: node, pgfplots (đồ thị axis/addplot, compat 1.16), tikz-3dplot, circuitikz, chemfig, tikz-cd.
+                  Hỗ trợ: pgfplots (đồ thị/axis/addplot, biểu đồ cột), tikz-3dplot (hình không gian), node, bảng tabular/matrix; thư viện TikZ: calc, angles, quotes, intersections, patterns, positioning, shapes, decorations.
+                </p>
+                <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                  Chưa hỗ trợ: tkz-euclide, fillbetween, chữ Việt có dấu trong hình. Nhãn nên viết không dấu hoặc dùng $A, B, C$.
                 </p>
               </div>
 

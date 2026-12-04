@@ -192,12 +192,29 @@ app.use('/tikz-fonts', express.static(path.join(__dirname, 'node_modules', 'node
 const latexCache = new Map();
 let latexQueue = Promise.resolve();
 
+function latexInputError(message) {
+  const error = new Error(message);
+  error.userMessage = message;
+  return error;
+}
+
 async function renderLatex(code) {
+  // Bundle node-tikzjax chỉ có TeX core + pgfplots; báo rõ gói không có thay vì lỗi chung.
+  if (/\\usepackage(?:\[[^\]]*\])?\{tkz-(?:euclide|tab)\}|\\usepackage(?:\[[^\]]*\])?\{pgf-pie\}|\\usepgfplotslibrary\b/.test(code)) {
+    throw latexInputError('Gói này chưa có trong trình vẽ. Dùng TikZ core (calc, angles, quotes, intersections, patterns) và pgfplots cơ bản; xem mẫu hình có sẵn.');
+  }
+  if (/[\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u1EF9]/.test(code)) {
+    throw latexInputError('Hình TikZ chưa hỗ trợ chữ Việt có dấu. Dùng nhãn không dấu hoặc công thức toán $A, B, C$.');
+  }
+
   // node-tikzjax bundle hỗ trợ pgfplots tối đa compat=1.16
   code = code.replace(/compat\s*=\s*(1\.(1[7-9]|[2-9]\d)|[2-9](?:\.\d+)?)/g, 'compat=1.16');
   const needsPgfplots = /\\begin\{axis\}|\\begin\{semilogxaxis\}|\\begin\{semilogyaxis\}|\\begin\{loglogaxis\}|\\addplot\b|\\pgfplotstableread\b/.test(code)
     && !/\\usepackage(?:\[[^\]]*\])?\{pgfplots\}/.test(code);
   if (needsPgfplots) code = '\\usepackage{pgfplots}\n\\pgfplotsset{compat=1.16}\n' + code;
+  const needs3d = /\\(?:tdplotsetmaincoords|tdplot_main_coords|tdplotsetrotatedcoords)\b/.test(code)
+    && !/\\usepackage(?:\[[^\]]*\])?\{tikz-3dplot\}/.test(code);
+  if (needs3d) code = '\\usepackage{tikz-3dplot}\n' + code;
 
   if (latexCache.has(code)) return latexCache.get(code);
 
@@ -213,6 +230,8 @@ async function renderLatex(code) {
   const task = latexQueue.then(() => tex2svg(source, {
     showConsole: false,
     addToPreamble: preamble,
+    // Nạp sẵn thư viện TikZ phổ thông để giáo viên không phải khai báo.
+    tikzLibraries: 'arrows.meta,calc,angles,quotes,intersections,patterns,positioning,shapes.geometric,matrix,decorations.markings,decorations.pathreplacing,3d,perspective,through,fit,backgrounds',
     embedFontCss: true,
     fontCssUrl: '/tikz-fonts/fonts.css'
   }));
@@ -238,7 +257,7 @@ app.post('/api/render-latex', latexLimiter, async (req, res) => {
     res.json({ success: true, svg });
   } catch (error) {
     console.error('Lỗi biên dịch LaTeX:', error.message);
-    res.status(422).json({ success: false, message: 'Mã LaTeX không hợp lệ. Kiểm tra cú pháp; pgfplots dùng compat=1.16.' });
+    res.status(422).json({ success: false, message: error.userMessage || 'Mã LaTeX không hợp lệ. Kiểm tra cú pháp; pgfplots dùng compat=1.16.' });
   }
 });
 
