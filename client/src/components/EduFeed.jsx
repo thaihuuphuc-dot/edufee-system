@@ -256,7 +256,7 @@ const PostCard = ({ post, apiBase, isLiked, onLike }) => {
 
       {/* 🔽 MÔ HÌNH GEOGEBRA & BÀI TẬP TƯƠNG TÁC 🔽 */}
       {post.geogebraId && <GeoGebraEmbed materialId={post.geogebraId} />}
-      {post.quizzes && post.quizzes.length > 0 && <QuizInteractive quizzes={post.quizzes} />}
+      {post.quizzes && post.quizzes.length > 0 && <QuizInteractive quizzes={post.quizzes} postId={post._id || post.id} />}
 
       {/* Thanh tác vụ Bình luận */}
       <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex justify-between items-center">

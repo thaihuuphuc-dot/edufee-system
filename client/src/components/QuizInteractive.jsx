@@ -38,9 +38,14 @@ const countCorrectStatements = (quiz, answer) => {
   }, 0);
 };
 
-export default function QuizInteractive({ quizzes }) {
+export default function QuizInteractive({ quizzes, postId }) {
   const [userAnswers, setUserAnswers] = useState({});
   const [submitted, setSubmitted] = useState({});
+  const [studentName, setStudentName] = useState(() => {
+    try { return localStorage.getItem('edufee_student_name') || ''; } catch { return ''; }
+  });
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
 
   if (!quizzes || quizzes.length === 0) return null;
 
@@ -77,12 +82,97 @@ export default function QuizInteractive({ quizzes }) {
     setSubmitted(prev => ({ ...prev, [quizId]: false }));
   };
 
+  const handleSaveSubmission = async () => {
+    if (!postId) {
+      setSaveMessage('Không xác định được bài viết để lưu.');
+      return;
+    }
+    if (!studentName.trim()) {
+      setSaveMessage('Vui lòng nhập tên học sinh trước khi lưu bài.');
+      return;
+    }
+    const incomplete = quizzes.findIndex((q, idx) => {
+      const qId = q.id || q._id || String(idx);
+      return !isAnswerComplete(q, userAnswers[qId]);
+    });
+    if (incomplete >= 0) {
+      setSaveMessage(`Câu ${incomplete + 1} chưa trả lời đầy đủ.`);
+      return;
+    }
+
+    const answers = quizzes.map((q, idx) => {
+      const qId = q.id || q._id || String(idx);
+      const answer = userAnswers[qId];
+      return {
+        questionIndex: idx,
+        userAnswer: answer,
+        isCorrect: isCorrectAnswer(q, answer),
+        ...(q.type === 'true_false' ? { statementsCorrect: countCorrectStatements(q, answer) } : {})
+      };
+    });
+    const score = answers.filter((a) => a.isCorrect).length;
+
+    setSaving(true);
+    setSaveMessage('');
+    try {
+      const res = await fetch('/api/submissions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          postId,
+          studentName: studentName.trim(),
+          answers,
+          score,
+          totalQuestions: quizzes.length
+        })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.message || 'Không lưu được bài làm.');
+      try { localStorage.setItem('edufee_student_name', studentName.trim()); } catch { /* bỏ qua nơi chặn localStorage */ }
+      setSaveMessage(`✅ Đã lưu bài của ${studentName.trim()}: ${score}/${quizzes.length} câu đúng.`);
+    } catch (error) {
+      setSaveMessage(`⚠️ ${error.message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="mt-6 border-t border-slate-200 dark:border-slate-700 pt-5">
       <h4 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 mb-4">
         <HelpCircle className="w-5 h-5 text-indigo-500 dark:text-indigo-400" />
         Bài tập Luyện tập Tương tác ({quizzes.length} câu)
       </h4>
+
+      {postId && (
+        <>
+          <div className="mb-4 flex flex-col sm:flex-row sm:items-end gap-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 p-3">
+            <label className="text-xs font-semibold text-indigo-800 dark:text-indigo-300 flex-1">
+              Tên học sinh
+              <input
+                type="text"
+                value={studentName}
+                onChange={(e) => { setStudentName(e.target.value); setSaveMessage(''); }}
+                placeholder="Nhập họ tên học sinh để lưu bài làm..."
+                className="mt-1 w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={handleSaveSubmission}
+              disabled={saving}
+              className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold transition"
+            >
+              {saving ? 'Đang lưu...' : '💾 Lưu bài làm'}
+            </button>
+          </div>
+          {saveMessage && (
+            <p className={`mb-3 text-xs font-medium ${saveMessage.startsWith('✅') ? 'text-emerald-600 dark:text-emerald-400' : saveMessage.startsWith('⚠️') ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`}>
+              {saveMessage}
+            </p>
+          )}
+        </>
+      )}
 
       <div className="space-y-4">
         {quizzes.map((q, idx) => {
