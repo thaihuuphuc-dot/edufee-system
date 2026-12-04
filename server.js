@@ -193,10 +193,16 @@ const latexCache = new Map();
 let latexQueue = Promise.resolve();
 
 async function renderLatex(code) {
+  // node-tikzjax bundle hỗ trợ pgfplots tối đa compat=1.16
+  code = code.replace(/compat\s*=\s*(1\.(1[7-9]|[2-9]\d)|[2-9](?:\.\d+)?)/g, 'compat=1.16');
+  const needsPgfplots = /\\begin\{axis\}|\\begin\{semilogxaxis\}|\\begin\{semilogyaxis\}|\\begin\{loglogaxis\}|\\addplot\b|\\pgfplotstableread\b/.test(code)
+    && !/\\usepackage(?:\[[^\]]*\])?\{pgfplots\}/.test(code);
+  if (needsPgfplots) code = '\\usepackage{pgfplots}\n\\pgfplotsset{compat=1.16}\n' + code;
+
   if (latexCache.has(code)) return latexCache.get(code);
 
   const documentMatch = code.match(/\\begin\{document\}([\s\S]*?)\\end\{document\}/);
-  const preamblePattern = /\\(?:usepackage|usetikzlibrary)(?:\[[^\]]*\])?\{[^}]*\}/g;
+  const preamblePattern = /\\(?:usepackage|usetikzlibrary|pgfplotsset)(?:\[[^\]]*\])?\{[^}]*\}/g;
   const preamble = (code.match(preamblePattern) || []).join('\n');
   const body = documentMatch
     ? documentMatch[1]
@@ -232,7 +238,7 @@ app.post('/api/render-latex', latexLimiter, async (req, res) => {
     res.json({ success: true, svg });
   } catch (error) {
     console.error('Lỗi biên dịch LaTeX:', error.message);
-    res.status(422).json({ success: false, message: 'Mã LaTeX không hợp lệ. Kiểm tra lại lệnh \\begin{tikzpicture}...' });
+    res.status(422).json({ success: false, message: 'Mã LaTeX không hợp lệ. Kiểm tra cú pháp; pgfplots dùng compat=1.16.' });
   }
 });
 

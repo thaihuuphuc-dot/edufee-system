@@ -354,6 +354,9 @@ const AdminFeed = ({ adminToken }) => {
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Vẽ hình bằng LaTeX/TikZ: <code className="px-1 rounded bg-slate-200 dark:bg-slate-700">{'```latex ... ```'}</code>
                 </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Hỗ trợ: node, pgfplots (đồ thị axis/addplot, compat 1.16), tikz-3dplot, circuitikz, chemfig, tikz-cd.
+                </p>
               </div>
 
               {/* GeoGebra Material ID */}
