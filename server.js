@@ -17,9 +17,12 @@ const execFileAsync = promisify(execFile);
 // ==========================================
 // KẾT NỐI MONGODB ATLAS CLOUD
 // ==========================================
-const MONGODB_URI = process.env.MONGODB_URI || "mongodb://HuuPhuc:Huuphuc1511@cluster0-shard-00-00.kf1zbxe.mongodb.net:27017,cluster0-shard-00-01.kf1zbxe.mongodb.net:27017,cluster0-shard-00-02.kf1zbxe.mongodb.net:27017/edufee_db?ssl=true&replicaSet=atlas-13o6g0-shard-0&authSource=admin&retryWrites=true&w=majority";
+const MONGODB_URI = process.env.MONGODB_URI || "mongodb+srv://HuuPhuc:Huuphuc1511@cluster0.kf1zbxe.mongodb.net/edufee_db?retryWrites=true&w=majority";
 
-mongoose.connect(MONGODB_URI)
+mongoose.connect(MONGODB_URI, {
+  serverSelectionTimeoutMS: 15000,
+  family: 4
+})
   .then(() => {
     console.log('✅ Đã kết nối thành công với MongoDB Atlas Cloud!');
     seedInitialStudents();
