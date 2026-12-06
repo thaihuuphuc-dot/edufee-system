@@ -75,6 +75,13 @@ export default function App() {
   const [nextMonthInput, setNextMonthInput] = useState('11/2026');
   const [isRolloverLoading, setIsRolloverLoading] = useState(false);
 
+  // Admin Multi-month Tuition States
+  const [tuitionStudent, setTuitionStudent] = useState(null);
+  const [tuitionDraft, setTuitionDraft] = useState([]);
+  const [newTuitionMonth, setNewTuitionMonth] = useState('');
+  const [newTuitionAmount, setNewTuitionAmount] = useState('');
+  const [isTuitionSaving, setIsTuitionSaving] = useState(false);
+
   // Admin Auth States
   const [adminPassword, setAdminPassword] = useState('');
   const [adminError, setAdminError] = useState('');
@@ -277,6 +284,55 @@ export default function App() {
     } finally { setLoading(false); }
   };
 
+  const openTuitionModal = (student) => {
+    const months = student.tuitionMonths?.length
+      ? student.tuitionMonths
+      : [{ month: student.month, amount: Number(student.monthlyFee) || 0, status: student.status, current: true }];
+
+    setTuitionStudent(student);
+    setTuitionDraft(months.map(m => ({
+      month: m.month,
+      amount: Number(m.amount) || 0,
+      status: m.status === 'PAID' ? 'PAID' : 'UNPAID',
+      current: Boolean(m.current)
+    })));
+    setNewTuitionMonth('');
+    setNewTuitionAmount(String(student.monthlyFee || ''));
+  };
+
+  const handleAddTuitionMonth = () => {
+    const month = newTuitionMonth.trim();
+    if (!month) return;
+    const amount = Number(newTuitionAmount) || 0;
+    setTuitionDraft(prev => prev.some(m => m.month === month)
+      ? prev.map(m => m.month === month ? { ...m, amount } : m)
+      : [...prev, { month, amount, status: 'UNPAID', current: false }]);
+    setNewTuitionMonth('');
+  };
+
+  const handleSaveTuitionMonths = async () => {
+    if (!tuitionStudent) return;
+    setIsTuitionSaving(true);
+    try {
+      const res = await fetch(`${API_BASE}/students/${tuitionStudent.id}/tuition`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ updates: tuitionDraft })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(`❌ ${data.error || 'Không thể lưu học phí.'}`);
+        return;
+      }
+      setTuitionStudent(null);
+      await fetchStudents();
+    } catch (err) {
+      alert('❌ Không thể kết nối đến máy chủ Backend.');
+    } finally {
+      setIsTuitionSaving(false);
+    }
+  };
+
   const handleExportMonthlyCSV = () => {
     const targetStudents = selectedGradeFilter === 'ALL' 
       ? students 
@@ -450,6 +506,14 @@ export default function App() {
       { name: 'Chưa thu', value: unpaidCount, color: '#f59e0b' }
     ];
   }, [students]);
+
+  const lookupTuitionMonths = useMemo(() => lookupResult?.tuitionMonths || [], [lookupResult]);
+  const lookupUnpaidTotal = useMemo(
+    () => lookupTuitionMonths
+      .filter(t => t.status !== 'PAID')
+      .reduce((sum, t) => sum + (Number(t.amount) || 0), 0),
+    [lookupTuitionMonths]
+  );
 
   const COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
 
@@ -718,6 +782,50 @@ export default function App() {
                         <p className="text-xs font-mono opacity-70">8813196135</p>
                       </div>
                     </div>
+
+                    <div className="md:col-span-2 border-t border-current/10 pt-5 space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <h3 className="font-semibold text-sm flex items-center space-x-2">
+                          <CreditCard className="w-4 h-4 text-[#C9A24B]" />
+                          <span>Học phí theo từng tháng</span>
+                        </h3>
+                        {lookupUnpaidTotal > 0 && (
+                          <span className="text-xs font-bold text-rose-400">
+                            Còn nợ {lookupTuitionMonths.filter(t => t.status !== 'PAID').length} tháng · {lookupUnpaidTotal.toLocaleString()} đ
+                          </span>
+                        )}
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs border-collapse">
+                          <thead>
+                            <tr className="border-b border-current/10 uppercase opacity-60 text-[10px]">
+                              <th className="p-2.5">Tháng</th>
+                              <th className="p-2.5">Học phí</th>
+                              <th className="p-2.5 text-center">Trạng thái</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-current/10">
+                            {lookupTuitionMonths.length === 0 ? (
+                              <tr>
+                                <td colSpan="3" className="p-6 text-center opacity-60">Chưa có dữ liệu học phí theo tháng.</td>
+                              </tr>
+                            ) : lookupTuitionMonths.map(t => (
+                              <tr key={t.month} className={t.current ? 'bg-white/5' : ''}>
+                                <td className="p-2.5 font-semibold">
+                                  Tháng {t.month}{t.current ? ' (hiện tại)' : ''}
+                                </td>
+                                <td className="p-2.5 font-mono">{Number(t.amount || 0).toLocaleString()} đ</td>
+                                <td className="p-2.5 text-center">
+                                  <span className={`px-3 py-1 rounded-full font-bold ${t.status === 'PAID' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'}`}>
+                                    {t.status === 'PAID' ? 'Đã đóng' : 'Chưa đóng'}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
@@ -959,6 +1067,13 @@ export default function App() {
                                 </button>
                               </td>
                               <td className="p-3 text-right space-x-1.5">
+                                <button
+                                  onClick={() => openTuitionModal(s)}
+                                  className="p-2 rounded-lg border border-current/20 hover:bg-white/10 transition"
+                                  title="Quản lý học phí nhiều tháng"
+                                >
+                                  <Calendar className="w-4 h-4 text-emerald-400" />
+                                </button>
                                 <button
                                   onClick={() => setSelectedQr(s.qrUrl)}
                                   className="p-2 rounded-lg border border-current/20 hover:bg-white/10 transition"
@@ -1205,6 +1320,132 @@ export default function App() {
             <div className="flex justify-end space-x-2 pt-2">
               <button onClick={() => setDeletingStudent(null)} className="px-4 py-2 rounded-xl text-xs font-semibold border border-current/20">Hủy</button>
               <button onClick={handleDeleteStudent} className="px-4 py-2 rounded-xl text-xs bg-rose-600 text-white font-bold shadow-md">Xóa</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL QUẢN LÝ HỌC PHÍ NHIỀU THÁNG */}
+      {tuitionStudent && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className={`max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 rounded-2xl border shadow-2xl ${cardBg} space-y-5`}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3 border-current/10">
+              <div>
+                <h3 className="font-serif text-lg font-bold flex items-center gap-2">
+                  <Calendar className="w-5 h-5 text-emerald-400" /> Học Phí Nhiều Tháng
+                </h3>
+                <p className="text-xs opacity-70 mt-0.5">{tuitionStudent.name} · Lớp {tuitionStudent.grade}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTuitionDraft(prev => prev.map(m => ({ ...m, status: 'PAID' })))}
+                  className="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10 transition"
+                >
+                  Tất cả đã đóng
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTuitionDraft(prev => prev.map(m => ({ ...m, status: 'UNPAID' })))}
+                  className="px-3 py-1.5 rounded-lg text-[11px] font-bold border border-rose-500/40 text-rose-400 hover:bg-rose-500/10 transition"
+                >
+                  Tất cả chưa đóng
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              {tuitionDraft.length === 0 ? (
+                <p className="p-6 text-center text-xs opacity-60 border border-dashed border-current/20 rounded-xl">
+                  Chưa có tháng học phí nào. Thêm tháng bên dưới.
+                </p>
+              ) : tuitionDraft.map(m => (
+                <div key={m.month} className="flex items-center justify-between gap-3 p-3 rounded-xl border border-current/10 bg-white/5">
+                  <div>
+                    <p className="font-bold text-sm">
+                      Tháng {m.month}
+                      {m.current && <span className="ml-2 text-[10px] uppercase tracking-wider opacity-60">Hiện tại</span>}
+                    </p>
+                    <div className="flex items-center gap-1 mt-1">
+                      <input
+                        type="number"
+                        value={m.amount}
+                        onChange={e => setTuitionDraft(prev => prev.map(x => x.month === m.month
+                          ? { ...x, amount: Math.max(0, Number(e.target.value) || 0) }
+                          : x))}
+                        className={`w-32 px-2 py-1 rounded-lg border bg-transparent font-mono text-xs focus:outline-none ${
+                          isDark ? 'border-[#1E3A66] focus:border-[#C9A24B]' : 'border-[#E2D7C3] focus:border-[#9A7424]'
+                        }`}
+                      />
+                      <span className="text-xs opacity-70">đ</span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTuitionDraft(prev => prev.map(x => x.month === m.month
+                      ? { ...x, status: x.status === 'PAID' ? 'UNPAID' : 'PAID' }
+                      : x))}
+                    className={`px-4 py-1.5 rounded-full text-xs font-bold transition ${
+                      m.status === 'PAID'
+                        ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                        : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                    }`}
+                  >
+                    {m.status === 'PAID' ? 'ĐÃ ĐÓNG' : 'CHƯA ĐÓNG'}
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="p-4 rounded-xl border border-current/10 space-y-3">
+              <p className="text-[11px] uppercase font-bold opacity-70 tracking-wider">Thêm tháng học phí</p>
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2">
+                <input
+                  type="text"
+                  value={newTuitionMonth}
+                  onChange={e => setNewTuitionMonth(e.target.value)}
+                  placeholder="Tháng (VD: 12/2026)"
+                  className={`px-3 py-2 rounded-xl border bg-transparent font-mono text-sm focus:outline-none ${
+                    isDark ? 'border-[#1E3A66] focus:border-[#C9A24B]' : 'border-[#E2D7C3] focus:border-[#9A7424]'
+                  }`}
+                />
+                <input
+                  type="number"
+                  value={newTuitionAmount}
+                  onChange={e => setNewTuitionAmount(e.target.value)}
+                  placeholder="Học phí (đ)"
+                  className={`px-3 py-2 rounded-xl border bg-transparent font-mono text-sm focus:outline-none ${
+                    isDark ? 'border-[#1E3A66] focus:border-[#C9A24B]' : 'border-[#E2D7C3] focus:border-[#9A7424]'
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={handleAddTuitionMonth}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold ${buttonPrimary}`}
+                >
+                  + Thêm
+                </button>
+              </div>
+            </div>
+
+            <div className="flex justify-end space-x-3 pt-3 border-t border-current/10">
+              <button
+                type="button"
+                disabled={isTuitionSaving}
+                onClick={() => setTuitionStudent(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold border border-current/20 hover:bg-white/5"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                disabled={isTuitionSaving}
+                onClick={handleSaveTuitionMonths}
+                className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center space-x-2 shadow-lg ${buttonPrimary}`}
+              >
+                <Save className="w-4 h-4" />
+                <span>{isTuitionSaving ? 'Đang lưu...' : 'Lưu học phí'}</span>
+              </button>
             </div>
           </div>
         </div>

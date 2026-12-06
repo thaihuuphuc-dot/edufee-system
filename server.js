@@ -11,6 +11,7 @@ const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const mongoose = require('mongoose');
 const tex2svg = require('node-tikzjax').default;
+const { buildTuitionMonths } = require('./tuition');
 
 const execFileAsync = promisify(execFile);
 
@@ -408,6 +409,7 @@ app.post('/api/public/lookup', lookupLimiter, async (req, res) => {
       totalFee,
       qrUrl,
       attendanceLogs: logs,
+      tuitionMonths: buildTuitionMonths(student),
       paymentHistory: student.paymentHistory || []
     });
   } catch (error) {
@@ -448,6 +450,7 @@ app.get('/api/students', authenticateAdmin, async (req, res) => {
       return { 
         ...s.toObject(), 
         paymentHistory: s.paymentHistory || [],
+        tuitionMonths: buildTuitionMonths(s),
         attendedPeriods, 
         totalFee, 
         qrUrl 
@@ -513,6 +516,52 @@ app.patch('/api/students/:id', authenticateAdmin, async (req, res) => {
     res.json(student);
   } catch (error) {
     res.status(500).json({ error: 'Lỗi cập nhật học sinh.' });
+  }
+});
+
+// ==========================================
+// 10. API ADMIN: CẬP NHẬT HỌC PHÍ NHIỀU THÁNG CỦA MỘT HỌC SINH
+// ==========================================
+app.patch('/api/students/:id/tuition', authenticateAdmin, async (req, res) => {
+  try {
+    const { updates } = req.body;
+    if (!Array.isArray(updates) || updates.length === 0) {
+      return res.status(400).json({ error: 'Dữ liệu học phí không hợp lệ.' });
+    }
+
+    const student = await Student.findOne({ id: Number(req.params.id) });
+    if (!student) return res.status(404).json({ error: 'Không tìm thấy học sinh.' });
+    if (!student.paymentHistory) student.paymentHistory = [];
+
+    for (const item of updates) {
+      if (!item) continue;
+      const month = String(item.month || '').trim();
+      if (!month) continue;
+      const status = item.status === 'PAID' ? 'PAID' : 'UNPAID';
+      const amount = item.amount === undefined ? undefined : Math.max(0, Number(item.amount) || 0);
+
+      if (month === student.month) {
+        student.status = status;
+        if (amount !== undefined) student.monthlyFee = amount;
+        continue;
+      }
+
+      const idx = student.paymentHistory.findIndex(p => p && p.month === month);
+      const entry = {
+        month,
+        status,
+        archivedAt: new Date().toISOString()
+      };
+      if (amount !== undefined) entry.monthlyFee = amount;
+      if (idx >= 0) student.paymentHistory[idx] = { ...student.paymentHistory[idx], ...entry };
+      else student.paymentHistory.push({ monthlyFee: student.monthlyFee, ...entry });
+    }
+
+    student.markModified('paymentHistory');
+    await student.save();
+    res.json({ id: student.id, tuitionMonths: buildTuitionMonths(student) });
+  } catch (error) {
+    res.status(500).json({ error: 'Lỗi cập nhật học phí nhiều tháng.' });
   }
 });
 
@@ -621,9 +670,15 @@ app.post('/api/students/rollover', authenticateAdmin, async (req, res) => {
     }
 
     const students = await Student.find();
+    const nextMonth = String(targetMonth).trim();
 
     for (const student of students) {
-      const history = student.paymentHistory || [];
+      // Giữ trạng thái/số tiền nếu tháng mới đã được đặt trước qua "học phí nhiều tháng".
+      const existingTarget = (student.paymentHistory || []).find(p => p && p.month === nextMonth);
+      const history = (student.paymentHistory || []).filter(
+        p => p && p.month !== nextMonth && p.month !== student.month
+      );
+
       history.push({
         month: student.month || 'Không xác định',
         monthlyFee: student.monthlyFee,
@@ -631,8 +686,11 @@ app.post('/api/students/rollover', authenticateAdmin, async (req, res) => {
         archivedAt: new Date().toISOString()
       });
 
-      student.month = String(targetMonth).trim();
-      student.status = 'UNPAID';
+      student.month = nextMonth;
+      student.status = existingTarget?.status === 'PAID' ? 'PAID' : 'UNPAID';
+      if (existingTarget && existingTarget.monthlyFee !== undefined) {
+        student.monthlyFee = Math.max(0, Number(existingTarget.monthlyFee) || 0);
+      }
       student.paymentHistory = history;
       student.markModified('paymentHistory');
       
@@ -640,9 +698,9 @@ app.post('/api/students/rollover', authenticateAdmin, async (req, res) => {
     }
 
     res.json({
-      message: `Đã chuyển thành công ${students.length} học sinh sang tháng ${targetMonth}.`,
+      message: `Đã chuyển thành công ${students.length} học sinh sang tháng ${nextMonth}.`,
       count: students.length,
-      targetMonth
+      targetMonth: nextMonth
     });
   } catch (error) {
     console.error('Lỗi khi thực hiện Rollover:', error);
