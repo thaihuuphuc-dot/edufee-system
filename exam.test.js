@@ -19,7 +19,7 @@ const trueFalse = {
 const shortAnswer = {
   type: 'short_answer',
   question: 'Nghiệm của x + 1 = 3',
-  correctAnswer: 'x = 2'
+  correctAnswer: 'x=2'
 };
 
 test('gradeExam chấm trắc nghiệm, đúng sai và điền đáp số', () => {

@@ -1,6 +1,6 @@
 const QUESTION_TYPES = ['multiple_choice', 'true_false', 'short_answer'];
 
-const normalize = (value) => String(value ?? '').trim().toLowerCase();
+const normalize = (value) => String(value ?? '').trim().toLowerCase().replace(/\s+/g, '');
 
 const getCorrectStatements = (question) => {
   if (Array.isArray(question.correctAnswers) && question.correctAnswers.length === 4) {
