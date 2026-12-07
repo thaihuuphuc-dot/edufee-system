@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import MathText from './MathText';
 import GeoGebraEmbed from './GeoGebraEmbed';
 import QuizInteractive from './QuizInteractive';
+import GeometryEditor from './GeometryEditor';
 
 // Mẫu hình: TikZ core/pgfplots luôn chạy; tkz-euclide, fillbetween, tiếng Việt cần TeX Live/MiKTeX trên server.
 const FIGURE_TEMPLATES = [
@@ -135,6 +136,7 @@ const AdminFeed = ({ adminToken }) => {
   const [title, setTitle] = useState('');
   const [grade, setGrade] = useState('10');
   const [content, setContent] = useState('');
+  const [showGeometry, setShowGeometry] = useState(false);
   const [attachments, setAttachments] = useState([]); // [{ url, name, type }]
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -483,7 +485,15 @@ const AdminFeed = ({ adminToken }) => {
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">Nội dung (KaTeX + Hình vẽ LaTeX/TikZ)</label>
-                  <select
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowGeometry(true)}
+                      className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-semibold cursor-pointer"
+                    >
+                      📐 Vẽ hình
+                    </button>
+                    <select
                     value=""
                     onChange={(e) => {
                       const tpl = FIGURE_TEMPLATES.find((t) => t.id === e.target.value);
@@ -496,6 +506,7 @@ const AdminFeed = ({ adminToken }) => {
                       <option key={t.id} value={t.id}>{t.label}</option>
                     ))}
                   </select>
+                  </div>
                 </div>
                 <textarea
                   ref={contentRef}
@@ -515,6 +526,12 @@ const AdminFeed = ({ adminToken }) => {
                   Server có TeX Live/MiKTeX (latex + dvisvgm): hỗ trợ thêm tkz-euclide, fillbetween và chữ Việt có dấu. Nếu thiếu, các mục này sẽ báo lỗi.
                 </p>
               </div>
+
+              <GeometryEditor
+                open={showGeometry}
+                onClose={() => setShowGeometry(false)}
+                onInsert={insertFigure}
+              />
 
               {/* GeoGebra Material ID */}
               <div className="space-y-1 border-t border-slate-100 dark:border-slate-800 pt-3">
