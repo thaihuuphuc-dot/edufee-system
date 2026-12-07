@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import jsPDF from 'jspdf';
 import EduFeed from './components/EduFeed';
 import AdminFeed from './components/AdminFeed';
+import TestCenter from './components/TestCenter';
+import TestManager from './components/TestManager';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 
@@ -59,8 +61,8 @@ export default function App() {
     setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
   };
   const [view, setView] = useState('portal'); // 'portal' | 'login' | 'admin'
-  const [publicTab, setPublicTab] = useState('lookup'); // 'lookup' | 'edufeed'
-  const [adminTab, setAdminTab] = useState('students'); // 'students' | 'attendance' | 'feed'
+  const [publicTab, setPublicTab] = useState('lookup'); // 'lookup' | 'edufeed' | 'tests'
+  const [adminTab, setAdminTab] = useState('students'); // 'students' | 'attendance' | 'feed' | 'tests'
   const [token, setToken] = useState(localStorage.getItem('edufee_token') || '');
 
   // Public Portal States
@@ -626,7 +628,7 @@ export default function App() {
         {view === 'portal' && (
           <div className="space-y-8 max-w-4xl mx-auto">
             {/* PUBLIC NAVIGATION TABS */}
-            <div className="flex justify-center gap-3 border-b border-current/10 pb-4">
+            <div className="flex flex-wrap justify-center gap-3 border-b border-current/10 pb-4">
               <button
                 onClick={() => setPublicTab('lookup')}
                 className={`flex items-center space-x-2 px-6 py-2.5 rounded-xl font-semibold text-sm transition shadow-sm ${
@@ -644,6 +646,15 @@ export default function App() {
               >
                 <MessageSquare className="w-4 h-4" />
                 <span>Bảng Tin Bài Học (EduFeed)</span>
+              </button>
+              <button
+                onClick={() => setPublicTab('tests')}
+                className={`flex items-center space-x-2 px-6 py-2.5 rounded-xl font-semibold text-sm transition shadow-sm ${
+                  publicTab === 'tests' ? buttonPrimary : 'bg-white/5 opacity-70 hover:opacity-100 hover:bg-white/10'
+                }`}
+              >
+                <FileText className="w-4 h-4" />
+                <span>Bài Kiểm Tra</span>
               </button>
             </div>
 
@@ -833,6 +844,9 @@ export default function App() {
 
             {/* TAB PUBLIC 2: BẢNG TIN EDUFEED */}
             {publicTab === 'edufeed' && <EduFeed />}
+
+            {/* TAB PUBLIC 3: BÀI KIỂM TRA */}
+            {publicTab === 'tests' && <TestCenter />}
           </div>
         )}
 
@@ -877,7 +891,7 @@ export default function App() {
               
               <div className="flex items-center space-x-3">
                 {/* ADMIN TAB SWITCHER */}
-                <div className="flex rounded-xl border border-current/20 p-1 bg-black/5">
+                <div className="flex flex-wrap rounded-xl border border-current/20 p-1 bg-black/5">
                   <button 
                     onClick={() => setAdminTab('students')}
                     className={`px-4 py-2 rounded-lg text-xs font-bold transition ${adminTab === 'students' ? buttonPrimary : 'opacity-70 hover:opacity-100'}`}
@@ -895,6 +909,12 @@ export default function App() {
                     className={`px-4 py-2 rounded-lg text-xs font-bold transition ${adminTab === 'feed' ? buttonPrimary : 'opacity-70 hover:opacity-100'}`}
                   >
                     ✍️ Quản Lý Bảng Tin & KaTeX
+                  </button>
+                  <button
+                    onClick={() => setAdminTab('tests')}
+                    className={`px-4 py-2 rounded-lg text-xs font-bold transition ${adminTab === 'tests' ? buttonPrimary : 'opacity-70 hover:opacity-100'}`}
+                  >
+                    📝 Bài Kiểm Tra
                   </button>
                 </div>
 
@@ -1231,6 +1251,9 @@ export default function App() {
 
             {/* TAB ADMIN 3: QUẢN LÝ BẢNG TIN & KATEX */}
             {adminTab === 'feed' && <AdminFeed adminToken={token} />}
+
+            {/* TAB ADMIN 4: BÀI KIỂM TRA */}
+            {adminTab === 'tests' && <TestManager adminToken={token} />}
           </div>
         )}
       </main>

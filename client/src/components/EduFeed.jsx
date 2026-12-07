@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import MathText from './MathText';
 import GeoGebraEmbed from './GeoGebraEmbed';
-import QuizInteractive from './QuizInteractive';
 
 const EduFeed = () => {
   const [posts, setPosts] = useState([]);
@@ -254,9 +253,8 @@ const PostCard = ({ post, apiBase, isLiked, onLike }) => {
         </div>
       )}
 
-      {/* 🔽 MÔ HÌNH GEOGEBRA & BÀI TẬP TƯƠNG TÁC 🔽 */}
+      {/* 🔽 MÔ HÌNH GEOGEBRA 🔽 */}
       {post.geogebraId && <GeoGebraEmbed materialId={post.geogebraId} />}
-      {post.quizzes && post.quizzes.length > 0 && <QuizInteractive quizzes={post.quizzes} postId={post._id || post.id} />}
 
       {/* Thanh tác vụ Bình luận */}
       <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex justify-between items-center">

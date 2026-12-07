@@ -1,0 +1,76 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { gradeExam, normalizeQuestions, sanitizeQuestion } = require('./exam');
+
+const multipleChoice = {
+  type: 'multiple_choice',
+  question: '1 + 1 = ?',
+  options: ['1', '2', '3', '4'],
+  correctOption: 1
+};
+
+const trueFalse = {
+  type: 'true_false',
+  question: 'Xét các mệnh đề',
+  options: ['a', 'b', 'c', 'd'],
+  correctAnswers: [true, false, true, false]
+};
+
+const shortAnswer = {
+  type: 'short_answer',
+  question: 'Nghiệm của x + 1 = 3',
+  correctAnswer: 'x = 2'
+};
+
+test('gradeExam chấm trắc nghiệm, đúng sai và điền đáp số', () => {
+  const result = gradeExam([multipleChoice, trueFalse, shortAnswer], [
+    { questionIndex: 0, userAnswer: 'B' },
+    { questionIndex: 1, userAnswer: ['true', 'false', 'true', 'true'] },
+    { questionIndex: 2, userAnswer: ' X = 2 ' }
+  ]);
+
+  assert.equal(result.totalQuestions, 3);
+  assert.equal(result.score, 2);
+  assert.equal(result.answers[0].isCorrect, true);
+  assert.equal(result.answers[1].isCorrect, false);
+  assert.equal(result.answers[1].statementsCorrect, 3);
+  assert.equal(result.answers[2].isCorrect, true);
+});
+
+test('gradeExam trả 0 điểm khi học sinh bỏ trống', () => {
+  const result = gradeExam([multipleChoice], []);
+  assert.equal(result.score, 0);
+  assert.equal(result.answers[0].userAnswer, '');
+});
+
+test('normalizeQuestions loại bỏ đề không hợp lệ và chuẩn hóa dữ liệu', () => {
+  assert.equal(normalizeQuestions([]), null);
+  assert.equal(normalizeQuestions([{ type: 'multiple_choice', question: '  ' }]), null);
+  assert.equal(normalizeQuestions([{ type: 'true_false', question: 'Xét', options: ['a', '', 'c', 'd'] }]), null);
+  assert.equal(normalizeQuestions([{ type: 'short_answer', question: 'Tính' }]), null);
+
+  const cleaned = normalizeQuestions([{
+    id: 'q1',
+    type: 'multiple_choice',
+    question: '  1 + 1 = ?  ',
+    options: [' 1 ', ' 2 '],
+    correctOption: 9
+  }]);
+
+  assert.equal(cleaned.length, 1);
+  assert.equal(cleaned[0].question, '1 + 1 = ?');
+  assert.equal(cleaned[0].correctOption, 1);
+});
+
+test('sanitizeQuestion ẩn đáp án trước khi trả đề cho học sinh', () => {
+  const safe = sanitizeQuestion({
+    ...multipleChoice,
+    explanation: 'Vì 1 + 1 = 2',
+    correctAnswers: [true, true, true, true]
+  });
+
+  assert.deepEqual(Object.keys(safe).sort(), ['id', 'options', 'question', 'type']);
+  assert.equal(safe.correctOption, undefined);
+  assert.equal(safe.correctAnswer, undefined);
+  assert.equal(safe.explanation, undefined);
+});

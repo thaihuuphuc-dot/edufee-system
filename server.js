@@ -12,6 +12,7 @@ const multer = require('multer');
 const mongoose = require('mongoose');
 const tex2svg = require('node-tikzjax').default;
 const { buildTuitionMonths } = require('./tuition');
+const { gradeExam, normalizeQuestions, sanitizeQuestion } = require('./exam');
 
 const execFileAsync = promisify(execFile);
 
@@ -55,26 +56,36 @@ const postSchema = new mongoose.Schema({
   attachments: { type: Array, default: [] },
   likes: { type: Number, default: 0 },
   
-  // 1. Tích hợp GeoGebra Applet
+  // Tích hợp GeoGebra Applet
   geogebraId: { type: String, default: '' }, // Ví dụ: "m7v2wz8x" hoặc đường link GeoGebra
-
-  // 2. Kho Bài tập Interactive (Quiz)
-  quizzes: [{
-    id: { type: String, default: () => new mongoose.Types.ObjectId().toString() },
-    type: { type: String, enum: ['multiple_choice', 'true_false', 'short_answer'], default: 'multiple_choice' },
-    question: { type: String, required: true }, // Nội dung câu hỏi (hỗ trợ KaTeX)
-    options: [{ type: String }], // Các lựa chọn cho dạng multiple_choice (vd: ["A. x=1", "B. x=2"])
-    correctOption: { type: Number, default: 0 }, // Lưu index của đáp án trắc nghiệm đúng
-    correctAnswer: { type: String, default: '' }, // Đáp án cho dạng short_answer
-    correctAnswers: [{ type: Boolean }], // 4 đáp án Đúng/Sai cho các ý a, b, c, d
-    explanation: { type: String, default: '' } // Lời giải chi tiết
-  }],
 
   createdAt: { type: Date, default: Date.now }
 });
 const Post = mongoose.model('Post', postSchema);
 
-// 3. Schema Bình Luận (Comments)
+// 3. Schema Bài kiểm tra (Exams)
+const questionSchema = new mongoose.Schema({
+  id: { type: String, default: () => new mongoose.Types.ObjectId().toString() },
+  type: { type: String, enum: ['multiple_choice', 'true_false', 'short_answer'], default: 'multiple_choice' },
+  question: { type: String, required: true }, // Nội dung câu hỏi (hỗ trợ KaTeX)
+  options: [{ type: String }], // Lựa chọn trắc nghiệm hoặc 4 ý đúng/sai
+  correctOption: { type: Number, default: 0 }, // Index đáp án đúng của trắc nghiệm
+  correctAnswer: { type: String, default: '' }, // Đáp án dạng điền đáp số
+  correctAnswers: [{ type: Boolean }], // 4 đáp án Đúng/Sai cho các ý a, b, c, d
+  explanation: { type: String, default: '' } // Lời giải chi tiết
+}, { _id: false });
+
+const examSchema = new mongoose.Schema({
+  id: { type: String, default: () => Date.now().toString() },
+  title: { type: String, required: true },
+  grade: { type: String, default: 'ALL' },
+  description: { type: String, default: '' },
+  questions: [questionSchema],
+  createdAt: { type: Date, default: Date.now }
+});
+const Exam = mongoose.model('Exam', examSchema);
+
+// 4. Schema Bình Luận (Comments)
 const commentSchema = new mongoose.Schema({
   id: { type: String, required: true, unique: true },
   postId: { type: String, required: true },
@@ -85,9 +96,9 @@ const commentSchema = new mongoose.Schema({
 });
 const Comment = mongoose.model('Comment', commentSchema);
 
-// 4. Schema Kết Quả Nộp Bài Học Sinh (Submissions)
+// 5. Schema Kết Quả Nộp Bài Học Sinh (Submissions)
 const submissionSchema = new mongoose.Schema({
-  postId: { type: mongoose.Schema.Types.ObjectId, ref: 'Post', required: true },
+  examId: { type: mongoose.Schema.Types.ObjectId, ref: 'Exam', required: true },
   studentName: { type: String, required: true, trim: true },
   answers: [
     {
@@ -180,6 +191,18 @@ const authenticateAdmin = (req, res, next) => {
     req.user = user;
     next();
   });
+};
+
+// Đề công khai không kèm đáp án; admin đăng nhập nhận đề đầy đủ để sửa.
+const isAdminRequest = (req) => {
+  const token = (req.headers['authorization'] || '').split(' ')[1];
+  if (!token) return false;
+  try {
+    jwt.verify(token, JWT_SECRET);
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 const lookupLimiter = rateLimit({
@@ -709,43 +732,173 @@ app.post('/api/students/rollover', authenticateAdmin, async (req, res) => {
 });
 
 // ==========================================
-// 14. SUBMISSION API ENDPOINTS (LƯU VẾT & XEM BÀI NỘP)
+// 14. BÀI KIỂM TRA & BÀI NỘP
 // ==========================================
 
-// POST /api/submissions - Học sinh nộp bài quiz
-app.post('/api/submissions', async (req, res) => {
+// GET /api/exams - Học sinh nhận đề không kèm đáp án; admin nhận đầy đủ.
+app.get('/api/exams', async (req, res) => {
   try {
-    const { postId, studentName, answers, score, totalQuestions } = req.body;
+    const { grade } = req.query;
+    const query = (grade && grade !== 'ALL') ? { grade: String(grade) } : {};
+    const exams = await Exam.find(query).sort({ createdAt: -1 }).lean();
+    const admin = isAdminRequest(req);
 
-    if (!studentName || !studentName.trim() || !postId) {
-      return res.status(400).json({ success: false, message: 'Vui lòng cung cấp đầy đủ tên học sinh và ID bài viết.' });
+    const data = exams.map((exam) => ({
+      ...exam,
+      questions: (exam.questions || []).map((question) => (admin ? question : sanitizeQuestion(question)))
+    }));
+
+    res.json({ success: true, data });
+  } catch (error) {
+    console.error('Lỗi lấy bài kiểm tra:', error);
+    res.status(500).json({ success: false, message: 'Lỗi máy chủ khi lấy danh sách bài kiểm tra.' });
+  }
+});
+
+// POST /api/exams - Tạo bài kiểm tra mới
+app.post('/api/exams', authenticateAdmin, async (req, res) => {
+  try {
+    const { title, grade, description, questions } = req.body;
+    if (!title || !String(title).trim()) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập tên bài kiểm tra.' });
     }
 
-    const newSubmission = new Submission({
-      postId,
-      studentName: studentName.trim(),
-      answers: Array.isArray(answers) ? answers : [],
-      score: Number(score) || 0,
-      totalQuestions: Number(totalQuestions) || 0,
-      submittedAt: new Date()
+    const cleanedQuestions = normalizeQuestions(questions);
+    if (!cleanedQuestions) {
+      return res.status(400).json({ success: false, message: 'Đề cần ít nhất 1 câu hỏi hợp lệ và đầy đủ đáp án.' });
+    }
+
+    const newExam = new Exam({
+      id: Date.now().toString(),
+      title: String(title).trim(),
+      grade: String(grade || 'ALL'),
+      description: String(description || '').trim(),
+      questions: cleanedQuestions,
+      createdAt: new Date()
     });
 
+    await newExam.save();
+    res.status(201).json({ success: true, data: newExam, message: 'Đã lưu bài kiểm tra!' });
+  } catch (error) {
+    console.error('Lỗi tạo bài kiểm tra:', error);
+    res.status(500).json({ success: false, message: 'Lỗi máy chủ khi tạo bài kiểm tra.' });
+  }
+});
+
+// PUT /api/exams/:id - Cập nhật bài kiểm tra
+app.put('/api/exams/:id', authenticateAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { title, grade, description, questions } = req.body;
+    if (!title || !String(title).trim()) {
+      return res.status(400).json({ success: false, message: 'Vui lòng nhập tên bài kiểm tra.' });
+    }
+
+    const cleanedQuestions = normalizeQuestions(questions);
+    if (!cleanedQuestions) {
+      return res.status(400).json({ success: false, message: 'Đề cần ít nhất 1 câu hỏi hợp lệ và đầy đủ đáp án.' });
+    }
+
+    const updateData = {
+      title: String(title).trim(),
+      grade: String(grade || 'ALL'),
+      description: String(description || '').trim(),
+      questions: cleanedQuestions
+    };
+
+    let updatedExam = null;
+    if (mongoose.Types.ObjectId.isValid(id)) {
+      updatedExam = await Exam.findByIdAndUpdate(id, updateData, { new: true });
+    }
+    if (!updatedExam) {
+      updatedExam = await Exam.findOneAndUpdate({ id: String(id) }, updateData, { new: true });
+    }
+    if (!updatedExam) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy bài kiểm tra.' });
+    }
+
+    res.json({ success: true, data: updatedExam, message: 'Đã cập nhật bài kiểm tra!' });
+  } catch (error) {
+    console.error('Lỗi cập nhật bài kiểm tra:', error);
+    res.status(500).json({ success: false, message: 'Lỗi máy chủ khi cập nhật bài kiểm tra.' });
+  }
+});
+
+// DELETE /api/exams/:id - Xóa bài kiểm tra và bài nộp liên quan
+app.delete('/api/exams/:id', authenticateAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    let deletedExam = null;
+    if (mongoose.Types.ObjectId.isValid(id)) {
+      deletedExam = await Exam.findByIdAndDelete(id);
+    }
+    if (!deletedExam) {
+      deletedExam = await Exam.findOneAndDelete({ id: String(id) });
+    }
+    if (!deletedExam) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy bài kiểm tra.' });
+    }
+
+    await Submission.deleteMany({ examId: deletedExam._id });
+    res.json({ success: true, message: 'Đã xóa bài kiểm tra và bài nộp liên quan.' });
+  } catch (error) {
+    console.error('Lỗi xóa bài kiểm tra:', error);
+    res.status(500).json({ success: false, message: 'Lỗi máy chủ khi xóa bài kiểm tra.' });
+  }
+});
+
+// POST /api/submissions - Học sinh nộp bài, server tự chấm điểm
+app.post('/api/submissions', async (req, res) => {
+  try {
+    const { examId, studentName, answers } = req.body;
+
+    if (!examId || !studentName || !String(studentName).trim()) {
+      return res.status(400).json({ success: false, message: 'Vui lòng cung cấp đầy đủ tên học sinh và bài kiểm tra.' });
+    }
+
+    const exam = mongoose.Types.ObjectId.isValid(String(examId))
+      ? await Exam.findById(examId)
+      : await Exam.findOne({ id: String(examId) });
+    if (!exam) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy bài kiểm tra.' });
+    }
+
+    const graded = gradeExam(exam.questions, answers);
+    const newSubmission = new Submission({
+      examId: exam._id,
+      studentName: String(studentName).trim(),
+      ...graded,
+      submittedAt: new Date()
+    });
     await newSubmission.save();
-    res.status(201).json({ success: true, message: 'Nộp bài thành công!', data: newSubmission });
+
+    const review = exam.questions.map((question) => ({
+      id: question.id,
+      type: question.type,
+      question: question.question,
+      options: question.options,
+      correctOption: question.correctOption,
+      correctAnswer: question.correctAnswer,
+      correctAnswers: question.correctAnswers,
+      explanation: question.explanation
+    }));
+
+    res.status(201).json({ success: true, message: 'Nộp bài thành công!', data: newSubmission, review });
   } catch (error) {
     console.error('Lỗi khi lưu bài nộp:', error);
     res.status(500).json({ success: false, message: 'Lỗi máy chủ khi lưu bài làm.' });
   }
 });
 
-// GET /api/submissions - Lấy kết quả làm bài của học sinh (Admin hoặc công khai)
-app.get('/api/submissions', async (req, res) => {
+// GET /api/submissions - Admin xem kết quả làm bài
+app.get('/api/submissions', authenticateAdmin, async (req, res) => {
   try {
-    const { postId } = req.query;
-    const filter = postId ? { postId } : {};
+    const { examId } = req.query;
+    const filter = { examId: { $exists: true } };
+    if (examId && mongoose.Types.ObjectId.isValid(examId)) filter.examId = examId;
 
     const submissions = await Submission.find(filter)
-      .populate('postId', 'title')
+      .populate('examId', 'title')
       .sort({ submittedAt: -1 });
 
     res.json({ success: true, data: submissions });
@@ -783,10 +936,10 @@ app.get('/api/posts', async (req, res) => {
   }
 });
 
-// POST /api/posts - Tạo bài viết mới kèm GeoGebra & Quizzes
+// POST /api/posts - Tạo bài viết mới kèm GeoGebra
 app.post('/api/posts', authenticateAdmin, async (req, res) => {
   try {
-    const { title, content, grade, attachments, geogebraId, quizzes } = req.body;
+    const { title, content, grade, attachments, geogebraId } = req.body;
     if (!title || !content || !grade) {
       return res.status(400).json({ success: false, message: 'Vui lòng nhập đầy đủ tiêu đề, nội dung và khối lớp.' });
     }
@@ -798,7 +951,6 @@ app.post('/api/posts', authenticateAdmin, async (req, res) => {
       grade: String(grade),
       attachments: attachments || [],
       geogebraId: geogebraId ? geogebraId.trim() : '',
-      quizzes: Array.isArray(quizzes) ? quizzes : [],
       likes: 0,
       createdAt: new Date()
     });
@@ -815,7 +967,7 @@ app.post('/api/posts', authenticateAdmin, async (req, res) => {
 app.put('/api/posts/:id', authenticateAdmin, async (req, res) => {
   try {
     const { id } = req.params;
-    const { title, content, grade, attachments, geogebraId, quizzes } = req.body;
+    const { title, content, grade, attachments, geogebraId } = req.body;
 
     let updatedPost = null;
     const updateData = {
@@ -823,8 +975,7 @@ app.put('/api/posts/:id', authenticateAdmin, async (req, res) => {
       content: content?.trim(),
       grade: grade ? String(grade) : undefined,
       attachments: attachments || [],
-      geogebraId: geogebraId ? geogebraId.trim() : '',
-      quizzes: Array.isArray(quizzes) ? quizzes : []
+      geogebraId: geogebraId ? geogebraId.trim() : ''
     };
 
     if (mongoose.Types.ObjectId.isValid(id)) {
@@ -859,8 +1010,7 @@ app.delete('/api/posts/:id', authenticateAdmin, async (req, res) => {
     if (!deletedPost) return res.status(404).json({ success: false, message: 'Không tìm thấy bài viết.' });
 
     await Comment.deleteMany({ postId: String(id) });
-    await Submission.deleteMany({ postId: deletedPost._id }); // Tự động dọn dẹp submissions của bài viết
-    res.json({ success: true, message: 'Đã xóa bài viết và các dữ liệu liên quan thành công.' });
+    res.json({ success: true, message: 'Đã xóa bài viết và bình luận liên quan thành công.' });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Lỗi máy chủ khi xóa bài viết.' });
   }

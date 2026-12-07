@@ -1,0 +1,451 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Pencil, Trash2, Plus, Save, X } from 'lucide-react';
+import TestRunner from './TestRunner';
+
+const newQuestion = () => ({
+  id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  type: 'multiple_choice',
+  question: '',
+  options: ['', '', '', ''],
+  correctOption: 0,
+  correctAnswer: '',
+  correctAnswers: [true, true, true, true],
+  explanation: ''
+});
+
+const newForm = () => ({
+  title: '',
+  grade: '10',
+  description: '',
+  questions: [newQuestion()]
+});
+
+export default function TestManager({ adminToken }) {
+  const [exams, setExams] = useState([]);
+  const [form, setForm] = useState(newForm);
+  const [editingId, setEditingId] = useState(null);
+  const [message, setMessage] = useState({ type: '', text: '' });
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const formRef = useRef(null);
+
+  const authHeaders = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${adminToken}`
+  };
+
+  const fetchExams = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/exams', { headers: { Authorization: `Bearer ${adminToken}` } });
+      const result = await res.json();
+      if (result.success) setExams(result.data || []);
+    } catch (err) {
+      console.error('Lỗi khi tải bài kiểm tra:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchExams();
+  }, []);
+
+  const setField = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
+
+  const updateQuestion = (index, updater) => {
+    setForm((prev) => {
+      const questions = [...prev.questions];
+      questions[index] = updater(questions[index]);
+      return { ...prev, questions };
+    });
+  };
+
+  const handleAddQuestion = () => setForm((prev) => ({ ...prev, questions: [...prev.questions, newQuestion()] }));
+
+  const handleRemoveQuestion = (index) => {
+    setForm((prev) => ({ ...prev, questions: prev.questions.filter((_, i) => i !== index) }));
+  };
+
+  const handleQuestionField = (index, field, value) => {
+    updateQuestion(index, (question) => ({ ...question, [field]: value }));
+  };
+
+  const handleTypeChange = (index, type) => {
+    updateQuestion(index, (question) => ({
+      ...question,
+      type,
+      correctAnswer: type === 'short_answer' ? question.correctAnswer : '',
+      correctAnswers: question.correctAnswers?.length === 4 ? question.correctAnswers : [true, true, true, true],
+      options: question.options?.length === 4 ? question.options : ['', '', '', '']
+    }));
+  };
+
+  const handleOptionChange = (questionIndex, optionIndex, value) => {
+    updateQuestion(questionIndex, (question) => {
+      const options = [...(question.options || ['', '', '', ''])];
+      options[optionIndex] = value;
+      return { ...question, options };
+    });
+  };
+
+  const handleTrueFalseChange = (questionIndex, statementIndex, value) => {
+    updateQuestion(questionIndex, (question) => {
+      const correctAnswers = [...(question.correctAnswers || [true, true, true, true])];
+      correctAnswers[statementIndex] = value;
+      return { ...question, correctAnswers };
+    });
+  };
+
+  const resetForm = () => {
+    setForm(newForm());
+    setEditingId(null);
+    setMessage({ type: '', text: '' });
+  };
+
+  const handleEdit = (exam) => {
+    setEditingId(exam._id || exam.id);
+    setForm({
+      title: exam.title || '',
+      grade: exam.grade || '10',
+      description: exam.description || '',
+      questions: (exam.questions || []).map((question, index) => ({
+        id: question.id || `${Date.now()}-${index}`,
+        type: question.type || 'multiple_choice',
+        question: question.question || '',
+        options: question.options?.length === 4 ? [...question.options] : ['', '', '', ''],
+        correctOption: Number(question.correctOption) || 0,
+        correctAnswer: question.correctAnswer || '',
+        correctAnswers: question.correctAnswers?.length === 4 ? question.correctAnswers.map(Boolean) : [true, true, true, true],
+        explanation: question.explanation || ''
+      }))
+    });
+    setMessage({ type: '', text: '' });
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleDelete = async (exam) => {
+    const examId = exam._id || exam.id;
+    if (!window.confirm(`Xóa bài kiểm tra "${exam.title}" và toàn bộ bài nộp liên quan?`)) return;
+
+    try {
+      const res = await fetch(`/api/exams/${examId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${adminToken}` }
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.message || 'Xóa thất bại.');
+      setExams((prev) => prev.filter((item) => (item._id || item.id) !== examId));
+      if (editingId === examId) resetForm();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!form.title.trim()) {
+      setMessage({ type: 'error', text: 'Vui lòng nhập tên bài kiểm tra.' });
+      return;
+    }
+    if (form.questions.length === 0) {
+      setMessage({ type: 'error', text: 'Cần ít nhất 1 câu hỏi.' });
+      return;
+    }
+
+    setSaving(true);
+    setMessage({ type: '', text: '' });
+    try {
+      const res = await fetch(editingId ? `/api/exams/${editingId}` : '/api/exams', {
+        method: editingId ? 'PUT' : 'POST',
+        headers: authHeaders,
+        body: JSON.stringify(form)
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.message || 'Lưu bài kiểm tra thất bại.');
+
+      setMessage({ type: 'success', text: result.message || 'Đã lưu bài kiểm tra!' });
+      setForm(newForm());
+      setEditingId(null);
+      fetchExams();
+    } catch (err) {
+      setMessage({ type: 'error', text: err.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6 max-w-7xl mx-auto p-4 md:p-6 bg-slate-50 dark:bg-slate-950/80 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-sm">
+      <div className="flex flex-wrap justify-between items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">📝 Ngân Hàng Bài Kiểm Tra</h2>
+        <button
+          type="button"
+          onClick={resetForm}
+          className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition"
+        >
+          + Tạo bài kiểm tra mới
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <form ref={formRef} onSubmit={handleSubmit} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 shadow-sm">
+          <h3 className="text-lg font-bold text-indigo-600 dark:text-indigo-400">
+            {editingId ? 'Sửa bài kiểm tra' : 'Tạo bài kiểm tra mới'}
+          </h3>
+
+          {message.text && (
+            <div className={`p-3 rounded-xl text-xs font-semibold ${message.type === 'success' ? 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800'}`}>
+              {message.text}
+            </div>
+          )}
+
+          <div className="space-y-1">
+            <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">Tên bài kiểm tra</label>
+            <input
+              type="text"
+              placeholder="Ví dụ: Kiểm tra 15 phút - Hàm số bậc hai"
+              value={form.title}
+              onChange={(e) => setField('title', e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder-slate-400 dark:placeholder-slate-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">Khối lớp</label>
+              <select
+                value={form.grade}
+                onChange={(e) => setField('grade', e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+              >
+                <option value="6">Khối 6</option>
+                <option value="7">Khối 7</option>
+                <option value="10">Khối 10</option>
+                <option value="11">Khối 11</option>
+                <option value="12">Khối 12</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">Mô tả (tùy chọn)</label>
+              <input
+                type="text"
+                placeholder="Thời gian, phạm vi kiến thức..."
+                value={form.description}
+                onChange={(e) => setField('description', e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder-slate-400 dark:placeholder-slate-500"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-3 border-t border-slate-100 dark:border-slate-800 pt-3">
+            <div className="flex justify-between items-center">
+              <label className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                ❓ Câu hỏi ({form.questions.length} câu)
+              </label>
+              <button
+                type="button"
+                onClick={handleAddQuestion}
+                className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition flex items-center gap-1"
+              >
+                <Plus className="w-3 h-3" /> Thêm câu hỏi
+              </button>
+            </div>
+
+            {form.questions.map((question, qIdx) => (
+              <div key={question.id || qIdx} className="p-3 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2.5 text-xs">
+                <div className="flex justify-between items-center">
+                  <span className="font-bold text-indigo-500">Câu #{qIdx + 1}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveQuestion(qIdx)}
+                    className="text-rose-500 hover:text-rose-700 font-semibold"
+                  >
+                    Xóa câu này
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Nội dung câu hỏi (hỗ trợ KaTeX $f(x)=x^2$)..."
+                    value={question.question}
+                    onChange={(e) => handleQuestionField(qIdx, 'question', e.target.value)}
+                    className="sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-medium"
+                  />
+                  <select
+                    value={question.type}
+                    onChange={(e) => handleTypeChange(qIdx, e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 cursor-pointer"
+                  >
+                    <option value="multiple_choice">Trắc nghiệm</option>
+                    <option value="true_false">Đúng / Sai</option>
+                    <option value="short_answer">Điền đáp số</option>
+                  </select>
+                </div>
+
+                {question.type === 'multiple_choice' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                    {['A', 'B', 'C', 'D'].map((label, oIdx) => (
+                      <div key={oIdx} className="flex items-center gap-1.5">
+                        <input
+                          type="radio"
+                          name={`correct-${qIdx}`}
+                          checked={Number(question.correctOption) === oIdx}
+                          onChange={() => handleQuestionField(qIdx, 'correctOption', oIdx)}
+                          className="text-indigo-600 focus:ring-indigo-500"
+                        />
+                        <span className="font-bold text-slate-700 dark:text-slate-300 w-4">{label}.</span>
+                        <input
+                          type="text"
+                          placeholder={`Lựa chọn ${label}`}
+                          value={question.options[oIdx] || ''}
+                          onChange={(e) => handleOptionChange(qIdx, oIdx, e.target.value)}
+                          className="flex-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-medium"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {question.type === 'short_answer' && (
+                  <div className="pt-1">
+                    <input
+                      type="text"
+                      placeholder="Đáp số đúng (vd: 2.5 hoặc x=3)..."
+                      value={question.correctAnswer || ''}
+                      onChange={(e) => handleQuestionField(qIdx, 'correctAnswer', e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200 font-bold"
+                    />
+                  </div>
+                )}
+
+                {question.type === 'true_false' && (
+                  <div className="space-y-2 pt-1">
+                    <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                      Nhập 4 ý a), b), c), d) và chọn Đúng/Sai cho từng ý:
+                    </span>
+                    {['a', 'b', 'c', 'd'].map((label, sIdx) => (
+                      <div key={label} className="flex flex-col sm:flex-row sm:items-center gap-1.5">
+                        <span className="font-bold text-slate-700 dark:text-slate-300 w-4">{label})</span>
+                        <input
+                          type="text"
+                          placeholder={`Nội dung ý ${label}) (hỗ trợ KaTeX)...`}
+                          value={question.options?.[sIdx] || ''}
+                          onChange={(e) => handleOptionChange(qIdx, sIdx, e.target.value)}
+                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-medium"
+                        />
+                        <div className="flex gap-3 pl-5 sm:pl-1 flex-shrink-0">
+                          {[{ value: true, label: 'Đúng' }, { value: false, label: 'Sai' }].map((option) => (
+                            <label key={String(option.value)} className="flex items-center gap-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                              <input
+                                type="radio"
+                                name={`tf-${qIdx}-${sIdx}`}
+                                checked={(question.correctAnswers?.[sIdx] ?? true) === option.value}
+                                onChange={() => handleTrueFalseChange(qIdx, sIdx, option.value)}
+                                className="text-emerald-600 focus:ring-emerald-500"
+                              />
+                              {option.label}
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <input
+                  type="text"
+                  placeholder="Lời giải chi tiết (tùy chọn)..."
+                  value={question.explanation || ''}
+                  onChange={(e) => handleQuestionField(qIdx, 'explanation', e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={saving}
+              className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl transition shadow-sm disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <Save className="w-4 h-4" />
+              {saving ? 'Đang lưu...' : editingId ? 'Cập nhật bài kiểm tra' : 'Lưu bài kiểm tra'}
+            </button>
+            {editingId && (
+              <button
+                type="button"
+                onClick={resetForm}
+                className="px-4 py-2.5 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-xl transition flex items-center gap-1.5"
+              >
+                <X className="w-4 h-4" /> Hủy
+              </button>
+            )}
+          </div>
+        </form>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-3 flex flex-col shadow-sm">
+          <h3 className="text-lg font-bold text-emerald-600 dark:text-emerald-400 border-b border-slate-100 dark:border-slate-800 pb-2">
+            👁️ Xem trước đề
+          </h3>
+          <div className="flex-1 bg-slate-50 dark:bg-slate-950/60 rounded-xl p-4 border border-slate-200 dark:border-slate-800 overflow-y-auto max-h-[650px]">
+            {form.questions.length === 0 ? (
+              <p className="text-sm text-slate-400 italic">Thêm câu hỏi để xem trước đề.</p>
+            ) : (
+              <TestRunner questions={form.questions} preview />
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 shadow-sm">
+        <h3 className="text-lg font-bold text-slate-800 dark:text-slate-200">📚 Kho bài kiểm tra ({exams.length})</h3>
+        {loading ? (
+          <div className="text-xs text-slate-400 italic">Đang tải...</div>
+        ) : exams.length === 0 ? (
+          <div className="text-xs text-slate-400 italic">Chưa có bài kiểm tra nào.</div>
+        ) : (
+          <div className="space-y-3">
+            {exams.map((exam) => {
+              const examId = exam._id || exam.id;
+              return (
+                <div key={examId} className="bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/60 text-sm flex flex-wrap justify-between items-center gap-3">
+                  <div>
+                    <span className="text-xs bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full font-semibold mr-2 border border-blue-200 dark:border-blue-800">
+                      Lớp {exam.grade}
+                    </span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">{exam.title}</span>
+                    <span className="text-xs text-indigo-600 dark:text-indigo-400 font-medium ml-2">
+                      ({exam.questions?.length || 0} câu)
+                    </span>
+                    {exam.description && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{exam.description}</p>
+                    )}
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleEdit(exam)}
+                      className="px-3 py-1 bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 hover:bg-amber-200 dark:hover:bg-amber-900/60 rounded-lg text-xs font-semibold transition border border-amber-200 dark:border-amber-800/60 flex items-center gap-1"
+                    >
+                      <Pencil className="w-3 h-3" /> Sửa
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(exam)}
+                      className="px-3 py-1 bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-200 dark:hover:bg-rose-900/60 rounded-lg text-xs font-semibold transition border border-rose-200 dark:border-rose-800/60 flex items-center gap-1"
+                    >
+                      <Trash2 className="w-3 h-3" /> Xóa
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

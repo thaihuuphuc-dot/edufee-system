@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import MathText from './MathText';
 import GeoGebraEmbed from './GeoGebraEmbed';
-import QuizInteractive from './QuizInteractive';
 import GeometryEditor from './GeometryEditor';
 
 // Mẫu hình: TikZ core/pgfplots luôn chạy; tkz-euclide, fillbetween, tiếng Việt cần TeX Live/MiKTeX trên server.
@@ -156,9 +155,8 @@ const AdminFeed = ({ adminToken }) => {
     });
   };
 
-  // State GeoGebra & Quizzes
+  // State GeoGebra
   const [geogebraId, setGeogebraId] = useState('');
-  const [quizzes, setQuizzes] = useState([]);
 
   // State Submissions (Bài làm của học sinh)
   const [submissions, setSubmissions] = useState([]);
@@ -179,7 +177,9 @@ const AdminFeed = ({ adminToken }) => {
   const fetchSubmissions = async () => {
     setLoadingSubmissions(true);
     try {
-      const res = await fetch(`${API_BASE}/submissions`);
+      const res = await fetch(`${API_BASE}/submissions`, {
+        headers: { 'Authorization': `Bearer ${adminToken}` }
+      });
       const result = await res.json();
       if (result.success) {
         setSubmissions(result.data || []);
@@ -200,68 +200,6 @@ const AdminFeed = ({ adminToken }) => {
       fetchSubmissions();
     }
   }, [activeTab]);
-
-  // Thao tác Quizzes
-  const handleAddQuiz = () => {
-    setQuizzes(prev => [
-      ...prev,
-      {
-        id: Date.now().toString(),
-        type: 'multiple_choice',
-        question: '',
-        options: ['', '', '', ''],
-        correctOption: 0,
-        correctAnswer: '',
-        correctAnswers: [true, true, true, true],
-        explanation: ''
-      }
-    ]);
-  };
-
-  const handleRemoveQuiz = (index) => {
-    setQuizzes(prev => prev.filter((_, i) => i !== index));
-  };
-
-  const handleQuizChange = (index, field, value) => {
-    setQuizzes(prev => {
-      const updated = [...prev];
-      updated[index] = { ...updated[index], [field]: value };
-      return updated;
-    });
-  };
-
-  const handleOptionChange = (quizIdx, optIdx, value) => {
-    setQuizzes(prev => {
-      const updated = [...prev];
-      const updatedOptions = [...updated[quizIdx].options];
-      updatedOptions[optIdx] = value;
-      updated[quizIdx] = { ...updated[quizIdx], options: updatedOptions };
-      return updated;
-    });
-  };
-
-  const handleQuizTypeChange = (index, type) => {
-    setQuizzes(prev => prev.map((quiz, i) => {
-      if (i !== index) return quiz;
-      return {
-        ...quiz,
-        type,
-        correctAnswer: type === 'short_answer' ? quiz.correctAnswer : '',
-        correctAnswers: quiz.correctAnswers?.length === 4 ? quiz.correctAnswers : [true, true, true, true],
-        options: quiz.options?.length === 4 ? quiz.options : ['', '', '', '']
-      };
-    }));
-  };
-
-  const handleTrueFalseChange = (quizIdx, statementIdx, value) => {
-    setQuizzes(prev => {
-      const updated = [...prev];
-      const answers = [...(updated[quizIdx].correctAnswers || [true, true, true, true])];
-      answers[statementIdx] = value;
-      updated[quizIdx] = { ...updated[quizIdx], correctAnswers: answers };
-      return updated;
-    });
-  };
 
   // Upload File
   const handleFileUpload = async (e) => {
@@ -325,8 +263,7 @@ const AdminFeed = ({ adminToken }) => {
           grade, 
           content, 
           attachments,
-          geogebraId: geogebraId.trim(),
-          quizzes 
+          geogebraId: geogebraId.trim()
         })
       });
 
@@ -338,7 +275,6 @@ const AdminFeed = ({ adminToken }) => {
         setContent('');
         setAttachments([]);
         setGeogebraId('');
-        setQuizzes([]);
         fetchPosts();
       } else {
         setMessage({ type: 'error', text: result.message || result.error || 'Phiên đăng nhập hết hạn hoặc không đủ quyền.' });
@@ -407,7 +343,7 @@ const AdminFeed = ({ adminToken }) => {
     <div className="admin-feed-container space-y-6 max-w-7xl mx-auto p-4 md:p-6 bg-slate-50 dark:bg-slate-950/80 rounded-3xl border border-slate-200/80 dark:border-slate-800/80 shadow-sm transition-colors duration-200">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-200 dark:border-slate-800 pb-3 gap-3">
         <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-          ✍️ Quản Lý Bài Giảng & Quiz Interactive
+          ✍️ Quản Lý Bài Giảng & Bảng Tin
         </h2>
         
         {/* Navigation Tabs */}
@@ -432,7 +368,7 @@ const AdminFeed = ({ adminToken }) => {
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
-            📊 Kết Quả Nộp Bài
+            📊 Kết Quả Bài Kiểm Tra
             {submissions.length > 0 && (
               <span className="px-2 py-0.5 text-[10px] bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 rounded-full font-extrabold">
                 {submissions.length}
@@ -573,138 +509,6 @@ const AdminFeed = ({ adminToken }) => {
                 )}
               </div>
 
-              {/* Kho Quiz Interactive */}
-              <div className="space-y-3 border-t border-slate-100 dark:border-slate-800 pt-3">
-                <div className="flex justify-between items-center">
-                  <label className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                    ❓ Kho Câu Hỏi Luyện Tập ({quizzes.length} câu)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleAddQuiz}
-                    className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition"
-                  >
-                    + Thêm câu hỏi
-                  </button>
-                </div>
-
-                {quizzes.map((quiz, qIdx) => (
-                  <div key={quiz.id || qIdx} className="p-3 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2.5 text-xs">
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold text-indigo-500">Câu #{qIdx + 1}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveQuiz(qIdx)}
-                        className="text-rose-500 hover:text-rose-700 font-semibold"
-                      >
-                        Xóa câu này
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      <input
-                        type="text"
-                        placeholder="Nội dung câu hỏi (hỗ trợ KaTeX $f(x)=x^2$)..."
-                        value={quiz.question}
-                        onChange={(e) => handleQuizChange(qIdx, 'question', e.target.value)}
-                        className="sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-medium"
-                      />
-                      <select
-                        value={quiz.type}
-                        onChange={(e) => handleQuizTypeChange(qIdx, e.target.value)}
-                        className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 cursor-pointer"
-                      >
-                        <option value="multiple_choice">Trắc nghiệm</option>
-                        <option value="true_false">Đúng / Sai</option>
-                        <option value="short_answer">Điền đáp số</option>
-                      </select>
-                    </div>
-
-                    {quiz.type === 'multiple_choice' && (
-                      <div className="space-y-2 pt-1">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          {['A', 'B', 'C', 'D'].map((lbl, oIdx) => (
-                            <div key={oIdx} className="flex items-center gap-1.5">
-                              <input
-                                type="radio"
-                                name={`correct-${qIdx}`}
-                                checked={Number(quiz.correctOption) === oIdx}
-                                onChange={() => handleQuizChange(qIdx, 'correctOption', oIdx)}
-                                className="text-indigo-600 focus:ring-indigo-500"
-                              />
-                              <span className="font-bold text-slate-700 dark:text-slate-300 w-4">{lbl}.</span>
-                              <input
-                                type="text"
-                                placeholder={`Lựa chọn ${lbl}`}
-                                value={quiz.options[oIdx] || ''}
-                                onChange={(e) => handleOptionChange(qIdx, oIdx, e.target.value)}
-                                className="flex-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-medium"
-                              />
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {quiz.type === 'short_answer' && (
-                      <div className="pt-1">
-                        <input
-                          type="text"
-                          placeholder="Đáp số đúng (vd: 2.5 hoặc x=3)..."
-                          value={quiz.correctAnswer || ''}
-                          onChange={(e) => handleQuizChange(qIdx, 'correctAnswer', e.target.value)}
-                          className="w-full px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200 font-bold"
-                        />
-                      </div>
-                    )}
-
-                    {quiz.type === 'true_false' && (
-                      <div className="space-y-2 pt-1">
-                        <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                          Nhập 4 ý a), b), c), d) và chọn Đúng/Sai cho từng ý:
-                        </span>
-                        {['a', 'b', 'c', 'd'].map((label, sIdx) => (
-                          <div key={label} className="flex flex-col sm:flex-row sm:items-center gap-1.5">
-                            <span className="font-bold text-slate-700 dark:text-slate-300 w-4">{label})</span>
-                            <input
-                              type="text"
-                              placeholder={`Nội dung ý ${label}) (hỗ trợ KaTeX)...`}
-                              value={quiz.options?.[sIdx] || ''}
-                              onChange={(e) => handleOptionChange(qIdx, sIdx, e.target.value)}
-                              className="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-medium"
-                            />
-                            <div className="flex gap-3 pl-5 sm:pl-1 flex-shrink-0">
-                              {[{ value: true, label: 'Đúng' }, { value: false, label: 'Sai' }].map((opt) => (
-                                <label key={String(opt.value)} className="flex items-center gap-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
-                                  <input
-                                    type="radio"
-                                    name={`tf-${qIdx}-${sIdx}`}
-                                    checked={(quiz.correctAnswers?.[sIdx] ?? true) === opt.value}
-                                    onChange={() => handleTrueFalseChange(qIdx, sIdx, opt.value)}
-                                    className="text-emerald-600 focus:ring-emerald-500"
-                                  />
-                                  {opt.label}
-                                </label>
-                              ))}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="pt-1">
-                      <input
-                        type="text"
-                        placeholder="Lời giải chi tiết (tùy chọn)..."
-                        value={quiz.explanation || ''}
-                        onChange={(e) => handleQuizChange(qIdx, 'explanation', e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-
               <button
                 type="submit"
                 disabled={submitting}
@@ -717,7 +521,7 @@ const AdminFeed = ({ adminToken }) => {
             {/* Live Preview */}
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-3 flex flex-col shadow-sm">
               <h3 className="text-lg font-bold text-emerald-600 dark:text-emerald-400 border-b border-slate-100 dark:border-slate-800 pb-2">
-                👁️ Live KaTeX, Hình LaTeX/TikZ, GeoGebra & Quiz Preview
+                👁️ Live KaTeX, Hình LaTeX/TikZ & GeoGebra Preview
               </h3>
               <div className="flex-1 bg-slate-50 dark:bg-slate-950/60 rounded-xl p-4 border border-slate-200 dark:border-slate-800 overflow-y-auto max-h-[650px] space-y-3">
                 <h4 className="text-lg font-bold text-slate-900 dark:text-slate-100">{title || 'Chưa có tiêu đề'}</h4>
@@ -761,8 +565,6 @@ const AdminFeed = ({ adminToken }) => {
                     ))}
                   </div>
                 )}
-
-                {quizzes.length > 0 && <QuizInteractive quizzes={quizzes} />}
               </div>
             </div>
           </div>
@@ -787,11 +589,6 @@ const AdminFeed = ({ adminToken }) => {
                           {post.geogebraId && (
                             <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium ml-2">
                               📐 GeoGebra: {post.geogebraId}
-                            </span>
-                          )}
-                          {post.quizzes?.length > 0 && (
-                            <span className="text-xs text-indigo-600 dark:text-indigo-400 font-medium ml-2">
-                              ❓ ({post.quizzes.length} câu quiz)
                             </span>
                           )}
                         </div>
@@ -850,7 +647,7 @@ const AdminFeed = ({ adminToken }) => {
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
           <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-slate-50/50 dark:bg-slate-900">
             <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
-              📊 Danh Sách Bài Nộp Của Học Sinh ({submissions.length})
+              📊 Danh Sách Bài Nộp Bài Kiểm Tra ({submissions.length})
             </h3>
             <button
               onClick={fetchSubmissions}
@@ -871,7 +668,7 @@ const AdminFeed = ({ adminToken }) => {
                   <tr>
                     <th className="p-3.5">#</th>
                     <th className="p-3.5">Họ và Tên Học sinh</th>
-                    <th className="p-3.5">Bài đăng</th>
+                    <th className="p-3.5">Bài kiểm tra</th>
                     <th className="p-3.5">Điểm số</th>
                     <th className="p-3.5">Tỷ lệ đúng</th>
                     <th className="p-3.5">Thời gian nộp</th>
@@ -885,7 +682,7 @@ const AdminFeed = ({ adminToken }) => {
                         <td className="p-3.5 font-medium">{i + 1}</td>
                         <td className="p-3.5 font-bold text-slate-900 dark:text-slate-100">{sub.studentName}</td>
                         <td className="p-3.5 text-slate-600 dark:text-slate-400 font-medium">
-                          {sub.postId?.title || 'Bài viết đã bị xóa'}
+                          {sub.examId?.title || 'Đề đã bị xóa'}
                         </td>
                         <td className="p-3.5 font-bold text-indigo-600 dark:text-indigo-400">
                           {sub.score}/{sub.totalQuestions}
