@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pencil, Trash2, Plus, Save, X } from 'lucide-react';
 import TestRunner from './TestRunner';
 import GeometryEditor from './GeometryEditor';
+import Attachments from './Attachments';
 import { FIGURE_TEMPLATES } from '../lib/figure-templates';
 
 const newQuestion = () => ({
@@ -466,6 +467,7 @@ export default function TestManager({ adminToken }) {
                         </button>
                       </div>
                     ))}
+                    <Attachments attachments={question.attachments} />
                   </div>
                 )}
 
