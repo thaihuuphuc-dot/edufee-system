@@ -45,6 +45,7 @@ export default function TestCenter() {
           <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">{activeExam.title}</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Lớp {activeExam.grade} · {activeExam.questions?.length || 0} câu
+            {activeExam.durationMinutes > 0 && ` · ⏱️ ${activeExam.durationMinutes} phút`}
             {activeExam.createdAt && ` · ${new Date(activeExam.createdAt).toLocaleDateString('vi-VN')}`}
           </p>
           {activeExam.description && (
@@ -57,6 +58,7 @@ export default function TestCenter() {
             questions={activeExam.questions || []}
             examId={activeExam._id || activeExam.id}
             examTitle={activeExam.title}
+            durationMinutes={activeExam.durationMinutes || 0}
           />
         </div>
       </div>
@@ -105,6 +107,7 @@ export default function TestCenter() {
               <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                 <span className="inline-flex items-center gap-1">
                   <FileText className="w-3.5 h-3.5" /> {exam.questions?.length || 0} câu
+                  {exam.durationMinutes > 0 && ` · ⏱️ ${exam.durationMinutes} phút`}
                 </span>
                 <span>{new Date(exam.createdAt).toLocaleDateString('vi-VN')}</span>
               </div>

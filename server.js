@@ -12,7 +12,7 @@ const multer = require('multer');
 const mongoose = require('mongoose');
 const tex2svg = require('node-tikzjax').default;
 const { buildTuitionMonths } = require('./tuition');
-const { gradeExam, normalizeQuestions, sanitizeQuestion } = require('./exam');
+const { gradeExam, normalizeDurationMinutes, normalizeQuestions, sanitizeQuestion } = require('./exam');
 
 const execFileAsync = promisify(execFile);
 
@@ -82,6 +82,7 @@ const examSchema = new mongoose.Schema({
   title: { type: String, required: true },
   grade: { type: String, default: 'ALL' },
   description: { type: String, default: '' },
+  durationMinutes: { type: Number, default: 0 }, // 0 = không giới hạn thời gian làm bài
   questions: [questionSchema],
   createdAt: { type: Date, default: Date.now }
 });
@@ -760,7 +761,7 @@ app.get('/api/exams', async (req, res) => {
 // POST /api/exams - Tạo bài kiểm tra mới
 app.post('/api/exams', authenticateAdmin, async (req, res) => {
   try {
-    const { title, grade, description, questions } = req.body;
+    const { title, grade, description, durationMinutes, questions } = req.body;
     if (!title || !String(title).trim()) {
       return res.status(400).json({ success: false, message: 'Vui lòng nhập tên bài kiểm tra.' });
     }
@@ -775,6 +776,7 @@ app.post('/api/exams', authenticateAdmin, async (req, res) => {
       title: String(title).trim(),
       grade: String(grade || 'ALL'),
       description: String(description || '').trim(),
+      durationMinutes: normalizeDurationMinutes(durationMinutes),
       questions: cleanedQuestions,
       createdAt: new Date()
     });
@@ -791,7 +793,7 @@ app.post('/api/exams', authenticateAdmin, async (req, res) => {
 app.put('/api/exams/:id', authenticateAdmin, async (req, res) => {
   try {
     const { id } = req.params;
-    const { title, grade, description, questions } = req.body;
+    const { title, grade, description, durationMinutes, questions } = req.body;
     if (!title || !String(title).trim()) {
       return res.status(400).json({ success: false, message: 'Vui lòng nhập tên bài kiểm tra.' });
     }
@@ -805,6 +807,7 @@ app.put('/api/exams/:id', authenticateAdmin, async (req, res) => {
       title: String(title).trim(),
       grade: String(grade || 'ALL'),
       description: String(description || '').trim(),
+      durationMinutes: normalizeDurationMinutes(durationMinutes),
       questions: cleanedQuestions
     };
 

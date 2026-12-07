@@ -22,6 +22,7 @@ const newForm = () => ({
   title: '',
   grade: '10',
   description: '',
+  durationMinutes: 0,
   questions: [newQuestion()]
 });
 
@@ -162,6 +163,7 @@ export default function TestManager({ adminToken }) {
       title: exam.title || '',
       grade: exam.grade || '10',
       description: exam.description || '',
+      durationMinutes: Number(exam.durationMinutes) || 0,
       questions: (exam.questions || []).map((question, index) => ({
         id: question.id || `${Date.now()}-${index}`,
         type: question.type || 'multiple_choice',
@@ -266,7 +268,7 @@ export default function TestManager({ adminToken }) {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div className="space-y-1">
               <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">Khối lớp</label>
               <select
@@ -282,6 +284,18 @@ export default function TestManager({ adminToken }) {
               </select>
             </div>
             <div className="space-y-1">
+              <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">Thời gian (phút)</label>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                placeholder="0 = không giới hạn"
+                value={form.durationMinutes}
+                onChange={(e) => setField('durationMinutes', e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder-slate-400 dark:placeholder-slate-500"
+              />
+            </div>
+            <div className="space-y-1 sm:col-span-2">
               <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">Mô tả (tùy chọn)</label>
               <input
                 type="text"

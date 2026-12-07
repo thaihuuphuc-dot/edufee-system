@@ -112,10 +112,16 @@ const sanitizeQuestion = (question) => ({
   attachments: Array.isArray(question.attachments) ? question.attachments : []
 });
 
+const normalizeDurationMinutes = (value) => {
+  const minutes = Math.floor(Number(value));
+  return Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
+};
+
 module.exports = {
   countCorrectStatements,
   gradeExam,
   isAnswerCorrect,
+  normalizeDurationMinutes,
   normalizeQuestions,
   sanitizeQuestion
 };

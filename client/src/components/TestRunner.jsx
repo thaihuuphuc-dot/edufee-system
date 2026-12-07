@@ -41,7 +41,8 @@ const countCorrectStatements = (question, answer) => {
   );
 };
 
-export default function TestRunner({ questions = [], examId, examTitle = '', preview = false }) {
+export default function TestRunner({ questions = [], examId, examTitle = '', durationMinutes = 0, preview = false }) {
+  const totalSeconds = Math.max(0, Math.floor(Number(durationMinutes) || 0) * 60);
   const [userAnswers, setUserAnswers] = useState({});
   const [studentName, setStudentName] = useState(() => {
     try { return localStorage.getItem('edufee_student_name') || ''; } catch { return ''; }
@@ -49,27 +50,45 @@ export default function TestRunner({ questions = [], examId, examTitle = '', pre
   const [result, setResult] = useState(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const [secondsLeft, setSecondsLeft] = useState(totalSeconds);
+  const [timeUp, setTimeUp] = useState(false);
 
   useEffect(() => {
     setUserAnswers({});
     setResult(null);
     setMessage('');
-  }, [examId]);
+    setSecondsLeft(totalSeconds);
+    setTimeUp(false);
+  }, [examId, totalSeconds]);
+
+  // Đồng hồ bắt đầu khi học sinh đã có tên; hết giờ thì tự nộp.
+  // shortcut: đếm giờ phía client nên có thể bị vượt qua bằng cách sửa JS; nâng cấp đếm giờ phía server khi cần chống gian lận.
+  useEffect(() => {
+    if (preview || result || timeUp || totalSeconds <= 0 || !studentName.trim() || questions.length === 0) return;
+    if (secondsLeft <= 0) {
+      setTimeUp(true);
+      handleSubmit(true);
+      return;
+    }
+    const timer = setTimeout(() => setSecondsLeft((value) => value - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [secondsLeft, preview, result, timeUp, totalSeconds, studentName, questions.length]);
 
   if (!questions || questions.length === 0) return null;
 
   const submitted = Boolean(result);
+  const locked = submitted || timeUp;
   const reviewQuestions = result?.review || questions;
   const answeredCount = questions.filter((question, idx) => isAnswerComplete(question, userAnswers[question.id || question._id || idx])).length;
   const allAnswered = answeredCount === questions.length;
 
   const handleSelect = (questionId, value) => {
-    if (submitted) return;
+    if (locked) return;
     setUserAnswers((prev) => ({ ...prev, [questionId]: value }));
   };
 
   const handleStatementSelect = (questionId, statementIdx, value) => {
-    if (submitted) return;
+    if (locked) return;
     setUserAnswers((prev) => {
       const answers = Array.isArray(prev[questionId]) ? [...prev[questionId]] : ['', '', '', ''];
       answers[statementIdx] = value;
@@ -81,9 +100,11 @@ export default function TestRunner({ questions = [], examId, examTitle = '', pre
     setUserAnswers({});
     setResult(null);
     setMessage('');
+    setSecondsLeft(totalSeconds);
+    setTimeUp(false);
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (auto = false) => {
     if (!examId) {
       setMessage('Không xác định được bài kiểm tra để nộp.');
       return;
@@ -92,7 +113,7 @@ export default function TestRunner({ questions = [], examId, examTitle = '', pre
       setMessage('Vui lòng nhập tên học sinh trước khi nộp bài.');
       return;
     }
-    if (!allAnswered) {
+    if (!auto && !allAnswered) {
       setMessage(`Còn ${questions.length - answeredCount} câu chưa trả lời.`);
       return;
     }
@@ -128,6 +149,13 @@ export default function TestRunner({ questions = [], examId, examTitle = '', pre
         <h4 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
           📝 {examTitle || 'Bài kiểm tra'} ({questions.length} câu)
         </h4>
+        {!preview && totalSeconds > 0 && !result && (
+          <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${secondsLeft <= 60
+            ? 'bg-rose-100 text-rose-700 border-rose-300 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-600/50'
+            : 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'}`}>
+            ⏱️ {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
+          </span>
+        )}
         {preview && (
           <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 border border-amber-300 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-600/40">
             Xem trước đề
@@ -142,7 +170,7 @@ export default function TestRunner({ questions = [], examId, examTitle = '', pre
             <input
               type="text"
               value={studentName}
-              disabled={submitted}
+              disabled={locked}
               onChange={(e) => { setStudentName(e.target.value); setMessage(''); }}
               placeholder="Nhập họ tên học sinh để nộp bài..."
               className="mt-1 w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 rounded-lg px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 disabled:opacity-70"
@@ -220,7 +248,7 @@ export default function TestRunner({ questions = [], examId, examTitle = '', pre
                       <button
                         key={oIdx}
                         type="button"
-                        disabled={submitted}
+                        disabled={locked}
                         onClick={() => handleSelect(questionId, optKey)}
                         className={`text-left px-3.5 py-2.5 rounded-lg border text-xs transition duration-150 flex items-center gap-2 ${optionButtonClass(submitted, isSelected, isCorrectOption)}`}
                       >
@@ -238,7 +266,7 @@ export default function TestRunner({ questions = [], examId, examTitle = '', pre
                 <div className="space-y-1.5 pt-1">
                   <input
                     type="text"
-                    disabled={submitted}
+                    disabled={locked}
                     placeholder="Nhập kết quả/đáp số..."
                     value={rawAnswer || ''}
                     onChange={(e) => handleSelect(questionId, e.target.value)}
@@ -273,7 +301,7 @@ export default function TestRunner({ questions = [], examId, examTitle = '', pre
                               <button
                                 key={opt.value}
                                 type="button"
-                                disabled={submitted}
+                                disabled={locked}
                                 onClick={() => handleStatementSelect(questionId, sIdx, opt.value)}
                                 className={`justify-center px-2 py-1.5 rounded-md border text-[11px] transition duration-150 ${optionButtonClass(submitted, isSelected, isCorrectOption)}`}
                               >
@@ -303,7 +331,7 @@ export default function TestRunner({ questions = [], examId, examTitle = '', pre
         <button
           type="button"
           onClick={handleSubmit}
-          disabled={saving || !allAnswered || !studentName.trim()}
+          disabled={saving || (!timeUp && !allAnswered) || !studentName.trim()}
           className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-sm font-bold transition"
         >
           {saving ? 'Đang nộp bài...' : `📤 Nộp bài (${answeredCount}/${questions.length} câu)`}

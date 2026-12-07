@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { gradeExam, normalizeQuestions, sanitizeQuestion } = require('./exam');
+const { gradeExam, normalizeDurationMinutes, normalizeQuestions, sanitizeQuestion } = require('./exam');
 
 const multipleChoice = {
   type: 'multiple_choice',
@@ -77,4 +77,13 @@ test('sanitizeQuestion ẩn đáp án trước khi trả đề cho học sinh', 
   assert.equal(safe.correctOption, undefined);
   assert.equal(safe.correctAnswer, undefined);
   assert.equal(safe.explanation, undefined);
+});
+
+test('normalizeDurationMinutes chỉ nhận số phút dương, còn lại là không giới hạn', () => {
+  assert.equal(normalizeDurationMinutes('15'), 15);
+  assert.equal(normalizeDurationMinutes(7.9), 7);
+  assert.equal(normalizeDurationMinutes(0), 0);
+  assert.equal(normalizeDurationMinutes(-5), 0);
+  assert.equal(normalizeDurationMinutes('abc'), 0);
+  assert.equal(normalizeDurationMinutes(undefined), 0);
 });
