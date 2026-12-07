@@ -53,6 +53,18 @@ const gradeExam = (questions, answers) => {
   };
 };
 
+const normalizeAttachments = (value) => (
+  Array.isArray(value)
+    ? value
+        .filter((item) => item && String(item.url || '').trim())
+        .map((item) => ({
+          url: String(item.url).trim(),
+          name: String(item.name || '').trim(),
+          type: String(item.type || '').trim()
+        }))
+    : []
+);
+
 const normalizeQuestions = (questions) => {
   if (!Array.isArray(questions) || questions.length === 0) return null;
 
@@ -82,7 +94,9 @@ const normalizeQuestions = (questions) => {
       correctAnswers: Array.isArray(raw.correctAnswers) && raw.correctAnswers.length === 4
         ? raw.correctAnswers.map(Boolean)
         : [true, true, true, true],
-      explanation: String(raw.explanation || '').trim()
+      explanation: String(raw.explanation || '').trim(),
+      geogebraId: String(raw.geogebraId || '').trim(),
+      attachments: normalizeAttachments(raw.attachments)
     });
   }
 
@@ -93,7 +107,9 @@ const sanitizeQuestion = (question) => ({
   id: question.id,
   type: question.type,
   question: question.question,
-  options: Array.isArray(question.options) ? question.options : []
+  options: Array.isArray(question.options) ? question.options : [],
+  geogebraId: question.geogebraId || '',
+  attachments: Array.isArray(question.attachments) ? question.attachments : []
 });
 
 module.exports = {

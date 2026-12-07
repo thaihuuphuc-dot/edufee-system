@@ -54,12 +54,16 @@ test('normalizeQuestions loại bỏ đề không hợp lệ và chuẩn hóa d�
     type: 'multiple_choice',
     question: '  1 + 1 = ?  ',
     options: [' 1 ', ' 2 '],
-    correctOption: 9
+    correctOption: 9,
+    geogebraId: '  m7v2wz8x  ',
+    attachments: [{ url: ' https://x/a.png ', name: ' a.png ', type: 'image/png' }, { name: 'no-url' }]
   }]);
 
   assert.equal(cleaned.length, 1);
   assert.equal(cleaned[0].question, '1 + 1 = ?');
   assert.equal(cleaned[0].correctOption, 1);
+  assert.equal(cleaned[0].geogebraId, 'm7v2wz8x');
+  assert.deepEqual(cleaned[0].attachments, [{ url: 'https://x/a.png', name: 'a.png', type: 'image/png' }]);
 });
 
 test('sanitizeQuestion ẩn đáp án trước khi trả đề cho học sinh', () => {
@@ -69,7 +73,7 @@ test('sanitizeQuestion ẩn đáp án trước khi trả đề cho học sinh', 
     correctAnswers: [true, true, true, true]
   });
 
-  assert.deepEqual(Object.keys(safe).sort(), ['id', 'options', 'question', 'type']);
+  assert.deepEqual(Object.keys(safe).sort(), ['attachments', 'geogebraId', 'id', 'options', 'question', 'type']);
   assert.equal(safe.correctOption, undefined);
   assert.equal(safe.correctAnswer, undefined);
   assert.equal(safe.explanation, undefined);

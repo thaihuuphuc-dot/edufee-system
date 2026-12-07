@@ -72,7 +72,9 @@ const questionSchema = new mongoose.Schema({
   correctOption: { type: Number, default: 0 }, // Index đáp án đúng của trắc nghiệm
   correctAnswer: { type: String, default: '' }, // Đáp án dạng điền đáp số
   correctAnswers: [{ type: Boolean }], // 4 đáp án Đúng/Sai cho các ý a, b, c, d
-  explanation: { type: String, default: '' } // Lời giải chi tiết
+  explanation: { type: String, default: '' }, // Lời giải chi tiết
+  geogebraId: { type: String, default: '' }, // Mô hình GeoGebra riêng cho câu hỏi
+  attachments: { type: Array, default: [] } // File/hình đính kèm riêng cho câu hỏi
 }, { _id: false });
 
 const examSchema = new mongoose.Schema({
@@ -880,7 +882,9 @@ app.post('/api/submissions', async (req, res) => {
       correctOption: question.correctOption,
       correctAnswer: question.correctAnswer,
       correctAnswers: question.correctAnswers,
-      explanation: question.explanation
+      explanation: question.explanation,
+      geogebraId: question.geogebraId,
+      attachments: question.attachments
     }));
 
     res.status(201).json({ success: true, message: 'Nộp bài thành công!', data: newSubmission, review });

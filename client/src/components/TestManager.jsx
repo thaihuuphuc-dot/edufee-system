@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pencil, Trash2, Plus, Save, X } from 'lucide-react';
 import TestRunner from './TestRunner';
+import GeometryEditor from './GeometryEditor';
+import { FIGURE_TEMPLATES } from '../lib/figure-templates';
 
 const newQuestion = () => ({
   id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -10,7 +12,9 @@ const newQuestion = () => ({
   correctOption: 0,
   correctAnswer: '',
   correctAnswers: [true, true, true, true],
-  explanation: ''
+  explanation: '',
+  geogebraId: '',
+  attachments: []
 });
 
 const newForm = () => ({
@@ -27,6 +31,8 @@ export default function TestManager({ adminToken }) {
   const [message, setMessage] = useState({ type: '', text: '' });
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [geometryTarget, setGeometryTarget] = useState(null);
+  const [uploadingQuestion, setUploadingQuestion] = useState(null);
   const formRef = useRef(null);
 
   const authHeaders = {
@@ -97,6 +103,52 @@ export default function TestManager({ adminToken }) {
     });
   };
 
+  const insertFigure = (questionIndex, latex) => {
+    const block = '```latex\n' + latex + '\n```\n';
+    updateQuestion(questionIndex, (question) => ({
+      ...question,
+      question: `${question.question}${question.question && !question.question.endsWith('\n') ? '\n' : ''}${block}`
+    }));
+  };
+
+  const handleQuestionFileUpload = async (questionIndex, e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+    setUploadingQuestion(questionIndex);
+    try {
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${adminToken}` },
+        body: formData
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.message || 'Lỗi tải file lên.');
+
+      updateQuestion(questionIndex, (question) => ({
+        ...question,
+        attachments: [
+          ...(question.attachments || []),
+          { url: result.fileUrl, name: result.fileName, type: result.fileType }
+        ]
+      }));
+    } catch (err) {
+      alert(err.message || 'Không thể upload file.');
+    } finally {
+      setUploadingQuestion(null);
+      e.target.value = '';
+    }
+  };
+
+  const handleRemoveQuestionAttachment = (questionIndex, attachmentIndex) => {
+    updateQuestion(questionIndex, (question) => ({
+      ...question,
+      attachments: (question.attachments || []).filter((_, i) => i !== attachmentIndex)
+    }));
+  };
+
   const resetForm = () => {
     setForm(newForm());
     setEditingId(null);
@@ -117,7 +169,9 @@ export default function TestManager({ adminToken }) {
         correctOption: Number(question.correctOption) || 0,
         correctAnswer: question.correctAnswer || '',
         correctAnswers: question.correctAnswers?.length === 4 ? question.correctAnswers.map(Boolean) : [true, true, true, true],
-        explanation: question.explanation || ''
+        explanation: question.explanation || '',
+        geogebraId: question.geogebraId || '',
+        attachments: Array.isArray(question.attachments) ? question.attachments : []
       }))
     });
     setMessage({ type: '', text: '' });
@@ -265,23 +319,45 @@ export default function TestManager({ adminToken }) {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <input
-                    type="text"
-                    placeholder="Nội dung câu hỏi (hỗ trợ KaTeX $f(x)=x^2$)..."
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={question.type}
+                      onChange={(e) => handleTypeChange(qIdx, e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 cursor-pointer"
+                    >
+                      <option value="multiple_choice">Trắc nghiệm</option>
+                      <option value="true_false">Đúng / Sai</option>
+                      <option value="short_answer">Điền đáp số</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => setGeometryTarget(qIdx)}
+                      className="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-semibold"
+                    >
+                      📐 Vẽ hình
+                    </button>
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        const tpl = FIGURE_TEMPLATES.find((t) => t.id === e.target.value);
+                        if (tpl) insertFigure(qIdx, tpl.code);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-semibold cursor-pointer"
+                    >
+                      <option value="">+ Chèn mẫu hình</option>
+                      {FIGURE_TEMPLATES.map((t) => (
+                        <option key={t.id} value={t.id}>{t.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <textarea
+                    rows={3}
+                    placeholder={'Nội dung câu hỏi... Dùng $f(x)=x^2$ hoặc bọc mã LaTeX/TikZ trong khối ```latex ... ```'}
                     value={question.question}
                     onChange={(e) => handleQuestionField(qIdx, 'question', e.target.value)}
-                    className="sm:col-span-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-medium"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono font-medium"
                   />
-                  <select
-                    value={question.type}
-                    onChange={(e) => handleTypeChange(qIdx, e.target.value)}
-                    className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 cursor-pointer"
-                  >
-                    <option value="multiple_choice">Trắc nghiệm</option>
-                    <option value="true_false">Đúng / Sai</option>
-                    <option value="short_answer">Điền đáp số</option>
-                  </select>
                 </div>
 
                 {question.type === 'multiple_choice' && (
@@ -354,6 +430,45 @@ export default function TestManager({ adminToken }) {
                   </div>
                 )}
 
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  <input
+                    type="text"
+                    placeholder="GeoGebra Material ID hoặc link (tùy chọn)..."
+                    value={question.geogebraId || ''}
+                    onChange={(e) => handleQuestionField(qIdx, 'geogebraId', e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                  />
+                  <div className="space-y-1">
+                    <input
+                      type="file"
+                      accept="image/*,video/*,application/pdf"
+                      onChange={(e) => handleQuestionFileUpload(qIdx, e)}
+                      disabled={uploadingQuestion === qIdx}
+                      className="text-[11px] text-slate-500 dark:text-slate-400 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer"
+                    />
+                    {uploadingQuestion === qIdx && (
+                      <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium block">⏳ Đang tải file lên...</span>
+                    )}
+                  </div>
+                </div>
+
+                {question.attachments?.length > 0 && (
+                  <div className="space-y-1">
+                    {question.attachments.map((file, aIdx) => (
+                      <div key={aIdx} className="flex justify-between items-center bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700">
+                        <span className="truncate max-w-[250px] text-indigo-700 dark:text-indigo-300 font-medium">📎 {file.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveQuestionAttachment(qIdx, aIdx)}
+                          className="text-rose-600 dark:text-rose-400 hover:text-rose-800 font-bold ml-2 px-1"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <input
                   type="text"
                   placeholder="Lời giải chi tiết (tùy chọn)..."
@@ -385,6 +500,15 @@ export default function TestManager({ adminToken }) {
             )}
           </div>
         </form>
+
+        <GeometryEditor
+          open={geometryTarget !== null}
+          onClose={() => setGeometryTarget(null)}
+          onInsert={(latex) => {
+            if (geometryTarget === null) return;
+            insertFigure(geometryTarget, latex);
+          }}
+        />
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-3 flex flex-col shadow-sm">
           <h3 className="text-lg font-bold text-emerald-600 dark:text-emerald-400 border-b border-slate-100 dark:border-slate-800 pb-2">

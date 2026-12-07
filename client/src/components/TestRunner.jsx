@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, XCircle, RefreshCw } from 'lucide-react';
 import MathText from './MathText';
+import GeoGebraEmbed from './GeoGebraEmbed';
+import Attachments from './Attachments';
 
 const normalize = (value) => String(value ?? '').trim().toLowerCase();
 
@@ -195,6 +197,14 @@ export default function TestRunner({ questions = [], examId, examTitle = '', pre
                   )
                 )}
               </div>
+
+              {question.geogebraId && <GeoGebraEmbed materialId={question.geogebraId} />}
+
+              {question.attachments?.length > 0 && (
+                <div className="pt-1">
+                  <Attachments attachments={question.attachments} />
+                </div>
+              )}
 
               {question.type === 'multiple_choice' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
