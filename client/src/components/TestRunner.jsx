@@ -208,9 +208,11 @@ export default function TestRunner({ questions = [], examId, examTitle = '', dur
           return (
             <div key={questionId} className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
               <div className="flex items-start justify-between gap-2">
-                <div className="font-medium text-slate-800 dark:text-slate-200 text-sm leading-relaxed">
-                  <span className="font-bold text-indigo-600 dark:text-indigo-400 mr-1.5 float-left">Câu {idx + 1}:</span>
-                  <MathText text={question.question} className="!inline align-baseline" />
+                <div className="font-medium text-slate-800 dark:text-slate-200 text-sm leading-relaxed flex items-start gap-1.5">
+                  <span className="font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">Câu {idx + 1}:</span>
+                  <div className="min-w-0 flex-1">
+                    <MathText text={question.question} className="!block" />
+                  </div>
                 </div>
                 {submitted && (
                   isCorrect ? (
