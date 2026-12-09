@@ -211,7 +211,7 @@ export default function TestRunner({ questions = [], examId, examTitle = '', dur
                 <div className="font-medium text-slate-800 dark:text-slate-200 text-sm leading-relaxed flex items-start gap-1.5">
                   <span className="font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">Câu {idx + 1}:</span>
                   <div className="min-w-0 flex-1">
-                    <MathText text={question.question} className="!block" />
+                    <MathText text={question.question} className="block!" />
                   </div>
                 </div>
                 {submitted && (
