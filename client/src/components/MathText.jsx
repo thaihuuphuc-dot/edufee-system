@@ -12,7 +12,7 @@ const renderMath = (text) => {
     if (part.startsWith('$$') && part.endsWith('$$') && part.length > 4) {
       const formula = part.slice(2, -2);
       try {
-        const html = katex.renderToString(formula, {
+        const html = katex.renderToString(`\\displaystyle ${formula}`, {
           displayMode: true,
           throwOnError: false
         });
@@ -32,7 +32,7 @@ const renderMath = (text) => {
     if (part.startsWith('$') && part.endsWith('$') && part.length > 2) {
       const formula = part.slice(1, -1);
       try {
-        const html = katex.renderToString(formula, {
+        const html = katex.renderToString(`\\displaystyle ${formula}`, {
           displayMode: false,
           throwOnError: false
         });
@@ -60,7 +60,7 @@ const MathText = React.memo(({ text = '', className = '' }) => {
   const parts = text.split(/(```(?:latex|tikz)[\s\S]*?```)/gi);
 
   return (
-    <span className={`math-text-wrapper inline-block ${className}`} style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+    <span className={`math-text-wrapper inline ${className}`} style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
       {parts.map((part, idx) => {
         if (/^```(?:latex|tikz)/i.test(part)) {
           const code = part.replace(/^```(?:latex|tikz)\s*/i, '').replace(/```$/, '').trim();
