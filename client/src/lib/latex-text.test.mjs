@@ -14,6 +14,19 @@ như trên.`);
   assert.match(parts[2].value, /như trên/);
 });
 
+test('nhận lệnh vẽ hình không có tikzpicture', () => {
+  const parts = splitLatexParts(String.raw`Câu hỏi: \chemfig{H_2O} và \systeme{x+y=2,x-y=0}
+\polylongdiv{x^2-1}{x-1}
+\begin{venndiagram2sets}\fillANotB\end{venndiagram2sets}`);
+
+  const figures = parts.filter((part) => part.type === 'figure').map((part) => part.value);
+  assert.equal(figures.length, 4);
+  assert.match(figures[0], /^\\chemfig/);
+  assert.match(figures[1], /^\\systeme/);
+  assert.match(figures[2], /^\\polylongdiv/);
+  assert.match(figures[3], /^\\begin\{venndiagram2sets\}/);
+});
+
 test('bỏ lệnh định dạng chữ và danh sách khi dán từ .tex', () => {
   const [part] = splitLatexParts(String.raw`\textbf{Cho} \emph{tam giác} $ABC$:
 \begin{enumerate}

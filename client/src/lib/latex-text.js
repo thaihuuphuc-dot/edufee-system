@@ -54,8 +54,8 @@ const convertTextMacros = (text) => TEXT_MACROS
   .concat(TEXT_MACROS) // hai lượt để bỏ được lệnh lồng nhau như \textbf{\textit{x}}
   .reduce((result, name) => replaceBracedCommand(result, name, 1, (body) => body), text);
 
-// ```latex ... ```, ```tikz ... ``` hoặc TikZ dán trực tiếp (kèm preamble tuỳ chọn).
-const FIGURE_RE = /```(?:latex|tikz|tex)[\s\S]*?```|(?:(?:\\usepackage(?:\[[^\]]*\])?\{[^{}]*\}|\\usetikzlibrary(?:\[[^\]]*\])?\{[^{}]*\}|\\usepgfplotslibrary(?:\[[^\]]*\])?\{[^{}]*\}|\\pgfplotsset(?:\[[^\]]*\])?\{[^{}]*\})\s*)*\\begin\{(tikzpicture|tikzcd|circuitikz|axis|polaraxis|semilogxaxis|semilogyaxis|loglogaxis)\}[\s\S]*?\\end\{\1\}/gi;
+// ```latex ... ```, ```tikz ... ``` hoặc LaTeX/TikZ dán trực tiếp (kèm preamble tuỳ chọn).
+const FIGURE_RE = /```(?:latex|tikz|tex)[\s\S]*?```|(?:(?:\\usepackage(?:\[[^\]]*\])?\{[^{}]*\}|\\usetikzlibrary(?:\[[^\]]*\])?\{[^{}]*\}|\\usepgfplotslibrary(?:\[[^\]]*\])?\{[^{}]*\}|\\pgfplotsset(?:\[[^\]]*\])?\{[^{}]*\})\s*)*(?:\\begin\{(tikzpicture|tikzcd|circuitikz|axis|polaraxis|semilogxaxis|semilogyaxis|loglogaxis)\}[\s\S]*?\\end\{\1\}|\\begin\{venndiagram[23]?sets\}[\s\S]*?\\end\{venndiagram[23]?sets\}|\\chemfig\{(?:[^{}]|\{[^{}]*\})*\}|\\polylongdiv(?:\[[^\]]*\])?\{(?:[^{}]|\{[^{}]*\})*\}\{(?:[^{}]|\{[^{}]*\})*\}|\\systeme(?:\[[^\]]*\])?\{(?:[^{}]|\{[^{}]*\})*\})/gi;
 
 const cleanText = (text) => convertTextMacros(convertMathMacros(text))
   .replace(/\\(?:begin|end)\{(?:center|flushleft|flushright|itemize|enumerate|description)\}\s*/g, '')

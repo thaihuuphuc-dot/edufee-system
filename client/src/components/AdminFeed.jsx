@@ -333,8 +333,8 @@ const AdminFeed = ({ adminToken }) => {
                   Vẽ hình bằng LaTeX/TikZ: dán thẳng <code className="px-1 rounded bg-slate-200 dark:bg-slate-700">{'\\begin{tikzpicture}...\\end{tikzpicture}'}</code> (không cần ```latex```).
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Tự nhận gói: pgfplots (đồ thị/axis/addplot), tikz-3dplot, tkz-euclide, tkz-tab, pgf-pie, chemfig,
-                  node, tabular/matrix; thư viện TikZ: calc, angles, quotes, intersections, patterns, positioning, shapes, decorations.
+                  Tự nhận gói: pgfplots (đồ thị/axis/addplot), tikz-3dplot, tkz-euclide, tkz-tab, pgf-pie, chemfig, polynom, venndiagram, systeme, multirow;
+                  thư viện TikZ: calc, angles, quotes, intersections, patterns, positioning, shapes, decorations.
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Server có TeX Live/MiKTeX (latex + dvisvgm): hỗ trợ thêm tkz-euclide, fillbetween và chữ Việt có dấu. Nếu thiếu, các mục này sẽ báo lỗi.
