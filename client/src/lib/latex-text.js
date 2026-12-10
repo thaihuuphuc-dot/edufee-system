@@ -48,11 +48,18 @@ const convertMathMacros = (text) => replaceBracedCommand(
   'hoac', 1, (body) => `\\left[\\begin{array}{l}${body.replace(/&/g, '')}\\end{array}\\right.`
 );
 
-// ```latex ... ```, ```tikz ... ``` hoặc TikZ dán trực tiếp (kèm preamble tuỳ chọn).
-const FIGURE_RE = /```(?:latex|tikz|tex)[\s\S]*?```|(?:(?:\\usepackage(?:\[[^\]]*\])?\{[^{}]*\}|\\usetikzlibrary(?:\[[^\]]*\])?\{[^{}]*\}|\\usepgfplotslibrary(?:\[[^\]]*\])?\{[^{}]*\}|\\pgfplotsset(?:\[[^\]]*\])?\{[^{}]*\})\s*)*\\begin\{(tikzpicture|tikzcd|circuitikz)\}[\s\S]*?\\end\{\1\}/gi;
+// Lệnh định dạng chữ trong đề (thường gặp khi dán từ file .tex), bỏ vỏ giữ nội dung.
+const TEXT_MACROS = ['textrm', 'textsf', 'texttt', 'textbf', 'textit', 'emph', 'underline'];
+const convertTextMacros = (text) => TEXT_MACROS
+  .concat(TEXT_MACROS) // hai lượt để bỏ được lệnh lồng nhau như \textbf{\textit{x}}
+  .reduce((result, name) => replaceBracedCommand(result, name, 1, (body) => body), text);
 
-const cleanText = (text) => convertMathMacros(text)
-  .replace(/\\(?:begin|end)\{(?:center|flushleft|flushright)\}\s*/g, '')
+// ```latex ... ```, ```tikz ... ``` hoặc TikZ dán trực tiếp (kèm preamble tuỳ chọn).
+const FIGURE_RE = /```(?:latex|tikz|tex)[\s\S]*?```|(?:(?:\\usepackage(?:\[[^\]]*\])?\{[^{}]*\}|\\usetikzlibrary(?:\[[^\]]*\])?\{[^{}]*\}|\\usepgfplotslibrary(?:\[[^\]]*\])?\{[^{}]*\}|\\pgfplotsset(?:\[[^\]]*\])?\{[^{}]*\})\s*)*\\begin\{(tikzpicture|tikzcd|circuitikz|axis|polaraxis|semilogxaxis|semilogyaxis|loglogaxis)\}[\s\S]*?\\end\{\1\}/gi;
+
+const cleanText = (text) => convertTextMacros(convertMathMacros(text))
+  .replace(/\\(?:begin|end)\{(?:center|flushleft|flushright|itemize|enumerate|description)\}\s*/g, '')
+  .replace(/\\item\b\s*/g, '\n• ')
   .trim();
 
 export function splitLatexParts(source = '') {
@@ -63,14 +70,25 @@ export function splitLatexParts(source = '') {
   let match;
 
   while ((match = regexp.exec(text))) {
-    if (match.index > last) parts.push({ type: 'text', value: cleanText(text.slice(last, match.index)) });
+    let start = match.index;
+    let end = regexp.lastIndex;
+    // Hình nằm trong $...$ hoặc $$...$$ thì bỏ cặp dấu $ bọc ngoài.
+    const before = text.slice(last, start);
+    const dollars = before.match(/\${1,2}$/)?.[0];
+    if (dollars && text.startsWith(dollars, end)) {
+      start -= dollars.length;
+      end += dollars.length;
+    }
+
+    if (start > last) parts.push({ type: 'text', value: cleanText(text.slice(last, start)) });
 
     const block = match[0];
     const code = /^```/.test(block)
       ? block.replace(/^```(?:latex|tikz|tex)\s*/i, '').replace(/```$/, '').trim()
       : block.trim();
     parts.push({ type: 'figure', value: code });
-    last = regexp.lastIndex;
+    last = end;
+    regexp.lastIndex = end;
   }
 
   if (last < text.length) parts.push({ type: 'text', value: cleanText(text.slice(last)) });

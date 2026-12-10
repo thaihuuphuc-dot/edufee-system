@@ -14,6 +14,27 @@ như trên.`);
   assert.match(parts[2].value, /như trên/);
 });
 
+test('bỏ lệnh định dạng chữ và danh sách khi dán từ .tex', () => {
+  const [part] = splitLatexParts(String.raw`\textbf{Cho} \emph{tam giác} $ABC$:
+\begin{enumerate}
+\item Tính $AB$.
+\item Tính $AC$.
+\end{enumerate}`);
+
+  assert.equal(part.type, 'text');
+  assert.doesNotMatch(part.value, /\\(?:textbf|emph|begin|end|item)\b/);
+  assert.match(part.value, /Cho tam giác \$ABC\$:/);
+  assert.match(part.value, /• Tính \$AB\$\./);
+});
+
+test('bỏ cặp $ bọc quanh hình dán trong công thức', () => {
+  const parts = splitLatexParts(String.raw`Bảng biến thiên: $\begin{tikzpicture}\draw (0,0)--(1,1);\end{tikzpicture}$`);
+
+  assert.equal(parts.length, 2);
+  assert.equal(parts[0].value, 'Bảng biến thiên:');
+  assert.equal(parts[1].type, 'figure');
+});
+
 test('giữ preamble ngay trước tikzpicture trong phần hình', () => {
   const parts = splitLatexParts(String.raw`\usepackage{pgfplots}
 \pgfplotsset{compat=1.16}

@@ -227,6 +227,8 @@ app.use('/tikz-fonts', express.static(path.join(__dirname, 'node_modules', 'node
 const latexCache = new Map();
 let latexQueue = Promise.resolve();
 const TIKZ_LIBRARIES = 'arrows.meta,calc,angles,quotes,intersections,patterns,positioning,shapes.geometric,matrix,decorations.markings,decorations.pathreplacing,3d,perspective,through,fit,backgrounds';
+// Thư viện chỉ TeX Live/MiKTeX có; bundle tikzjax không chứa nên không đưa vào TIKZ_LIBRARIES.
+const FULL_TIKZ_LIBRARIES = `${TIKZ_LIBRARIES},shapes.misc,shapes.arrows,chains,trees,mindmap,decorations.text,decorations.fractals,topaths,automata`;
 // tkz-euclide, fillbetween (pgfplots library) và tiếng Việt có dấu cần TeX Live/MiKTeX đầy đủ.
 const LATEX_REQUIRES_FULL = /\\usepackage(?:\[[^\]]*\])?\{tkz-|\\usepackage(?:\[[^\]]*\])?\{pgf-pie\}|\\usepackage(?:\[[^\]]*\])?\{chemfig\}|\\usepgfplotslibrary\b|\\tkzTab\b|\\chemfig\b|\\(?:pie|pieDonut)\b|[\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u1EF9]/;
 let fullTeXAvailable;
@@ -272,7 +274,7 @@ function buildStandaloneSource(code) {
     usesVietnamese ? '\\usepackage[utf8]{inputenc}\n\\usepackage[T5]{fontenc}' : '',
     '\\usepackage{amsmath,amssymb}',
     '\\usepackage{tikz}',
-    `\\usetikzlibrary{${TIKZ_LIBRARIES}}`,
+    `\\usetikzlibrary{${FULL_TIKZ_LIBRARIES}}`,
     usesPgfplots ? '\\usepackage{pgfplots}' : '',
     usesTkz ? '\\usepackage{tkz-euclide}' : '',
     usesTkzTab ? '\\usepackage{tkz-tab}' : '',
