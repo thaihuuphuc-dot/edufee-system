@@ -44,7 +44,10 @@ const replaceBracedCommand = (text, name, argCount, build) => {
 };
 
 const convertMathMacros = (text) => replaceBracedCommand(
-  replaceBracedCommand(text, 'heva', 1, (body) => `\\begin{cases}${body.replace(/&/g, '')}\\end{cases}`),
+  replaceBracedCommand(
+    replaceBracedCommand(text, 'vv', 1, (body) => `\\vec{${body}}`),
+    'heva', 1, (body) => `\\begin{cases}${body.replace(/&/g, '')}\\end{cases}`
+  ),
   'hoac', 1, (body) => `\\left[\\begin{array}{l}${body.replace(/&/g, '')}\\end{array}\\right.`
 );
 

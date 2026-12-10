@@ -26,6 +26,11 @@ test('nhận lệnh vẽ hình không có tikzpicture', () => {
   assert.match(figures[2], /^\\begin\{venndiagram2sets\}/);
 });
 
+test('đổi \\vv sang \\vec cho KaTeX', () => {
+  const [part] = splitLatexParts(String.raw`Vectơ $\vv{AB}$ cùng phương $\vv{CD}$`);
+  assert.equal(part.value, String.raw`Vectơ $\vec{AB}$ cùng phương $\vec{CD}$`);
+});
+
 test('đổi \\systeme sang hệ cases cho KaTeX', () => {
   const [part] = splitLatexParts(String.raw`Hệ $\systeme{x+y=2, x-y=0}$`);
   assert.equal(part.type, 'text');
