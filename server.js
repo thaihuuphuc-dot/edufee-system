@@ -315,7 +315,9 @@ async function renderLatexFull(code) {
       .replace(/<!DOCTYPE[^>]*>\s*/i, '');
   } catch (error) {
     const log = `${error.stdout || ''}\n${error.stderr || ''}`;
-    const line = log.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('!')).pop();
+    // Lấy lỗi cụ thể đầu tiên; "! Emergency stop." chỉ là hệ quả, không có ích.
+    const line = log.split('\n').map((l) => l.trim())
+      .filter((l) => l.startsWith('!') && !/^! Emergency stop\b/.test(l))[0];
     throw latexInputError(line ? `LaTeX lỗi: ${line.slice(1).trim().slice(0, 200)}` : 'Không biên dịch được hình LaTeX. Kiểm tra cú pháp.');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
