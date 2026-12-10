@@ -365,9 +365,7 @@ export default function TestManager({ adminToken }) {
                   <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">{importMessage}</p>
                 )}
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Hỗ trợ "Câu 1. ... A. B. C. D.", khối ex_test \begin{ex}...\end{ex}, \choice, \choiceTF,
-                  \shortans, \loigiai. Đáp án mặc định: trắc nghiệm A, đúng/sai Đúng, điền đáp số để trống —
-                  hãy kiểm tra lại.
+                  {'Hỗ trợ "Câu 1. ... A. B. C. D.", khối ex_test \\begin{ex}...\\end{ex}, \\choice, \\choiceTF, \\shortans, \\loigiai. Đáp án mặc định: trắc nghiệm A, đúng/sai Đúng, điền đáp số để trống — hãy kiểm tra lại.'}
                 </p>
               </div>
             )}
