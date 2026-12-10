@@ -78,3 +78,17 @@ d) $4$ là số lẻ (Sai)
 test('trả về rỗng khi không có nội dung', () => {
   assert.deepEqual(parseLatexExam('   '), { title: '', questions: [] });
 });
+
+test('giữ nguyên khối TikZ khi import đề', () => {
+  const { questions } = parseLatexExam(String.raw`
+Câu 1. Cho hình vẽ
+\begin{tikzpicture}
+\draw (0,0)--(2,1);
+\end{tikzpicture}
+Tính độ dài đoạn thẳng.
+`);
+
+  assert.equal(questions[0].type, 'short_answer');
+  assert.match(questions[0].question, /\\begin\{tikzpicture\}/);
+  assert.match(questions[0].question, /\\end\{tikzpicture\}/);
+});

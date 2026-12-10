@@ -228,7 +228,7 @@ const latexCache = new Map();
 let latexQueue = Promise.resolve();
 const TIKZ_LIBRARIES = 'arrows.meta,calc,angles,quotes,intersections,patterns,positioning,shapes.geometric,matrix,decorations.markings,decorations.pathreplacing,3d,perspective,through,fit,backgrounds';
 // tkz-euclide, fillbetween (pgfplots library) và tiếng Việt có dấu cần TeX Live/MiKTeX đầy đủ.
-const LATEX_REQUIRES_FULL = /\\usepackage(?:\[[^\]]*\])?\{tkz-|\\usepackage(?:\[[^\]]*\])?\{pgf-pie\}|\\usepgfplotslibrary\b|[\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u1EF9]/;
+const LATEX_REQUIRES_FULL = /\\usepackage(?:\[[^\]]*\])?\{tkz-|\\usepackage(?:\[[^\]]*\])?\{pgf-pie\}|\\usepackage(?:\[[^\]]*\])?\{chemfig\}|\\usepgfplotslibrary\b|\\tkzTab\b|\\chemfig\b|\\(?:pie|pieDonut)\b|[\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u1EF9]/;
 let fullTeXAvailable;
 
 function latexInputError(message) {
@@ -261,6 +261,10 @@ function buildStandaloneSource(code) {
   const usesPgfplots = /\\begin\{(?:axis|polaraxis|semilogxaxis|semilogyaxis|loglogaxis)\}|\\addplot\b|\\pgfplotstableread\b|\\usepgfplotslibrary\b/.test(code)
     || /\\usepackage(?:\[[^\]]*\])?\{pgfplots\}/.test(code);
   const usesTkz = /\\tkz[A-Z]/.test(code);
+  const usesTkzTab = /\\tkzTab/.test(code);
+  const usesPie = /\\(?:pie|pieDonut)\b/.test(code);
+  const usesChemfig = /\\chemfig\b/.test(code);
+  const usesTdplot = /\\(?:tdplotsetmaincoords|tdplot_main_coords|tdplotsetrotatedcoords)\b/.test(code);
   const usesVietnamese = /[\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u1EF9]/.test(code);
 
   return [
@@ -271,6 +275,10 @@ function buildStandaloneSource(code) {
     `\\usetikzlibrary{${TIKZ_LIBRARIES}}`,
     usesPgfplots ? '\\usepackage{pgfplots}' : '',
     usesTkz ? '\\usepackage{tkz-euclide}' : '',
+    usesTkzTab ? '\\usepackage{tkz-tab}' : '',
+    usesPie ? '\\usepackage{pgf-pie}' : '',
+    usesChemfig ? '\\usepackage{chemfig}' : '',
+    usesTdplot ? '\\usepackage{tikz-3dplot}' : '',
     preamble,
     '\\begin{document}',
     body,

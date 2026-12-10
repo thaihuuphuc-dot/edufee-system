@@ -49,7 +49,7 @@ const extractCommand = (text, name) => {
 };
 
 const cleanOutsideMath = (text) => text
-  .replace(/\\begin\{[^}]+\}|\\end\{[^}]+\}/g, '')
+  .replace(/\\(?:begin|end)\{(?:center|flushleft|flushright)\}/g, '')
   .replace(/\\par\b/g, '\n\n')
   .replace(/\\\\/g, '\n')
   .replace(/\\%/g, '%')

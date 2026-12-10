@@ -20,7 +20,7 @@ const AdminFeed = ({ adminToken }) => {
   const contentRef = useRef(null);
 
   const insertFigure = (latex) => {
-    const block = '```latex\n' + latex + '\n```\n';
+    const block = `${latex}\n`;
     const el = contentRef.current;
     const start = el ? el.selectionStart : content.length;
     const end = el ? el.selectionEnd : content.length;
@@ -324,16 +324,17 @@ const AdminFeed = ({ adminToken }) => {
                 <textarea
                   ref={contentRef}
                   rows={6}
-                  placeholder={'Nhập nội dung... Dùng $f(x) = x^2$ hoặc $$ \\int_0^1 x dx $$\nVẽ hình: bọc mã LaTeX/TikZ trong khối ```latex ... ```'}
+                  placeholder={'Nhập nội dung... Dùng $f(x) = x^2$ hoặc $$ \\int_0^1 x dx $$\nDán thẳng mã TikZ (\\begin{tikzpicture}...\\end{tikzpicture}) để tự vẽ hình.'}
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-slate-400 dark:placeholder-slate-500"
                 />
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Vẽ hình bằng LaTeX/TikZ: <code className="px-1 rounded bg-slate-200 dark:bg-slate-700">{'```latex ... ```'}</code>
+                  Vẽ hình bằng LaTeX/TikZ: dán thẳng <code className="px-1 rounded bg-slate-200 dark:bg-slate-700">{'\\begin{tikzpicture}...\\end{tikzpicture}'}</code> (không cần ```latex```).
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Hỗ trợ: pgfplots (đồ thị/axis/addplot, biểu đồ cột), tikz-3dplot (hình không gian), node, bảng tabular/matrix; thư viện TikZ: calc, angles, quotes, intersections, patterns, positioning, shapes, decorations.
+                  Tự nhận gói: pgfplots (đồ thị/axis/addplot), tikz-3dplot, tkz-euclide, tkz-tab, pgf-pie, chemfig,
+                  node, tabular/matrix; thư viện TikZ: calc, angles, quotes, intersections, patterns, positioning, shapes, decorations.
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Server có TeX Live/MiKTeX (latex + dvisvgm): hỗ trợ thêm tkz-euclide, fillbetween và chữ Việt có dấu. Nếu thiếu, các mục này sẽ báo lỗi.

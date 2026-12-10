@@ -2,6 +2,7 @@ import React from 'react';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 import LatexFigure from './LatexFigure';
+import { splitLatexParts } from '../lib/latex-text';
 
 const renderMath = (text) => {
   // Tách chuỗi theo công thức $$...$$ (display mode) và $...$ (inline mode)
@@ -56,18 +57,14 @@ const renderMath = (text) => {
 const MathText = React.memo(({ text = '', className = '' }) => {
   if (!text) return null;
 
-  // Khối ```latex ... ``` (TikZ) được biên dịch thành hình SVG ở server.
-  const parts = text.split(/(```(?:latex|tikz)[\s\S]*?```)/gi);
+  // TikZ dán trực tiếp hoặc trong khối ```latex ... ``` đều được biên dịch thành SVG ở server.
+  const parts = splitLatexParts(text);
 
   return (
     <span className={`math-text-wrapper inline ${className}`} style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
       {parts.map((part, idx) => {
-        if (/^```(?:latex|tikz)/i.test(part)) {
-          const code = part.replace(/^```(?:latex|tikz)\s*/i, '').replace(/```$/, '').trim();
-          if (!code) return null;
-          return <LatexFigure key={idx} code={code} />;
-        }
-        return <React.Fragment key={idx}>{renderMath(part)}</React.Fragment>;
+        if (part.type === 'figure') return <LatexFigure key={idx} code={part.value} />;
+        return <React.Fragment key={idx}>{renderMath(part.value)}</React.Fragment>;
       })}
     </span>
   );

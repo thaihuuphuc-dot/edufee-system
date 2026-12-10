@@ -126,7 +126,7 @@ export default function TestManager({ adminToken }) {
   };
 
   const insertFigure = (questionIndex, latex) => {
-    const block = '```latex\n' + latex + '\n```\n';
+    const block = `${latex}\n`;
     updateQuestion(questionIndex, (question) => ({
       ...question,
       question: `${question.question}${question.question && !question.question.endsWith('\n') ? '\n' : ''}${block}`
@@ -432,7 +432,7 @@ export default function TestManager({ adminToken }) {
                   </div>
                   <textarea
                     rows={3}
-                    placeholder={'Nội dung câu hỏi... Dùng $f(x)=x^2$ hoặc bọc mã LaTeX/TikZ trong khối ```latex ... ```'}
+                    placeholder={'Nội dung câu hỏi... Dùng $f(x)=x^2$. Dán thẳng \\begin{tikzpicture}...\\end{tikzpicture} (hoặc ```latex ... ```) để tự vẽ hình.'}
                     value={question.question}
                     onChange={(e) => handleQuestionField(qIdx, 'question', e.target.value)}
                     className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono font-medium"
