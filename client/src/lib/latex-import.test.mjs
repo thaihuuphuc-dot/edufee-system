@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseLatexExam } from './latex-import.js';
+
+test('đọc đề phổ thông "Câu 1. A. B. C. D." và đáp án', () => {
+  const { title, questions } = parseLatexExam(String.raw`
+ĐỀ KIỂM TRA GIỮA KỲ 1
+
+Câu 1. Cho hàm số $y=x^2$. Tập xác định là
+A. $\mathbb{R}$
+B. $(0;+\infty)$
+C. $[0;+\infty)$
+D. $\varnothing$
+Đáp án: B
+
+Câu 2. Tính $\int_0^1 x\,dx$
+\[ \frac{1}{2} \]
+Đáp số: 1/2
+`);
+
+  assert.equal(title, 'ĐỀ KIỂM TRA GIỮA KỲ 1');
+  assert.equal(questions.length, 2);
+
+  const [mc, short] = questions;
+  assert.equal(mc.type, 'multiple_choice');
+  assert.equal(mc.question, String.raw`Cho hàm số $y=x^2$. Tập xác định là`);
+  assert.deepEqual(mc.options, [String.raw`$\mathbb{R}$`, String.raw`$(0;+\infty)$`, String.raw`$[0;+\infty)$`, String.raw`$\varnothing$`]);
+  assert.equal(mc.correctOption, 1);
+
+  assert.equal(short.type, 'short_answer');
+  assert.equal(short.correctAnswer, '1/2');
+  assert.match(short.question, /\\frac\{1\}\{2\}/);
+});
+
+test('đọc khối ex_test \\choice với \\True và \\loigiai', () => {
+  const { questions } = parseLatexExam(String.raw`
+\begin{ex}
+Cho $2x=4$. Nghiệm là
+\choice{$x=1$}{\True $x=2$}{$x=3$}{$x=4$}
+\loigiai{Ta có $x=2$.}
+\end{ex}
+`);
+
+  assert.equal(questions.length, 1);
+  assert.equal(questions[0].type, 'multiple_choice');
+  assert.equal(questions[0].correctOption, 1);
+  assert.equal(questions[0].options[1], '$x=2$');
+  assert.equal(questions[0].explanation, String.raw`Ta có $x=2$.`);
+});
+
+test('đọc \\choiceTF bốn ý đúng/sai', () => {
+  const { questions } = parseLatexExam(String.raw`
+\begin{ex}
+Xét các mệnh đề sau
+\choiceTF{\True $2>1$}{$1>2$}{\False $0>1$}{$3>2$}
+\end{ex}
+`);
+
+  assert.equal(questions[0].type, 'true_false');
+  assert.deepEqual(questions[0].correctAnswers, [true, true, false, true]);
+  assert.equal(questions[0].options.length, 4);
+});
+
+test('đọc bốn ý a) b) c) d) kèm Đúng/Sai ở cuối', () => {
+  const { questions } = parseLatexExam(String.raw`
+Câu 3. Xét tính đúng sai
+a) $1+1=2$ Đúng
+b) $1+1=3$ Sai
+c) $2$ là số nguyên tố (Đúng)
+d) $4$ là số lẻ (Sai)
+`);
+
+  assert.equal(questions[0].type, 'true_false');
+  assert.deepEqual(questions[0].correctAnswers, [true, false, true, false]);
+  assert.deepEqual(questions[0].options, ['$1+1=2$', '$1+1=3$', '$2$ là số nguyên tố', '$4$ là số lẻ']);
+});
+
+test('trả về rỗng khi không có nội dung', () => {
+  assert.deepEqual(parseLatexExam('   '), { title: '', questions: [] });
+});

@@ -4,6 +4,7 @@ import TestRunner from './TestRunner';
 import GeometryEditor from './GeometryEditor';
 import Attachments from './Attachments';
 import { FIGURE_TEMPLATES } from '../lib/figure-templates';
+import { parseLatexExam } from '../lib/latex-import';
 
 const newQuestion = () => ({
   id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -35,6 +36,9 @@ export default function TestManager({ adminToken }) {
   const [loading, setLoading] = useState(true);
   const [geometryTarget, setGeometryTarget] = useState(null);
   const [uploadingQuestion, setUploadingQuestion] = useState(null);
+  const [latexOpen, setLatexOpen] = useState(false);
+  const [latexText, setLatexText] = useState('');
+  const [importMessage, setImportMessage] = useState('');
   const formRef = useRef(null);
 
   const authHeaders = {
@@ -70,6 +74,22 @@ export default function TestManager({ adminToken }) {
   };
 
   const handleAddQuestion = () => setForm((prev) => ({ ...prev, questions: [...prev.questions, newQuestion()] }));
+
+  const handleImportLatex = () => {
+    const { title, questions } = parseLatexExam(latexText);
+    if (questions.length === 0) {
+      setImportMessage('Không tìm thấy câu hỏi nào trong mã LaTeX. Kiểm tra lại các mốc "Câu 1." hoặc \\begin{ex}.');
+      return;
+    }
+
+    setForm((prev) => ({
+      ...prev,
+      title: prev.title.trim() ? prev.title : title,
+      questions: [...prev.questions.filter((question) => question.question.trim()), ...questions]
+    }));
+    setLatexText('');
+    setImportMessage(`Đã thêm ${questions.length} câu hỏi. Nhớ kiểm tra lại đáp án đúng trước khi lưu đề.`);
+  };
 
   const handleRemoveQuestion = (index) => {
     setForm((prev) => ({ ...prev, questions: prev.questions.filter((_, i) => i !== index) }));
@@ -305,6 +325,52 @@ export default function TestManager({ adminToken }) {
                 className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder-slate-400 dark:placeholder-slate-500"
               />
             </div>
+          </div>
+
+          <div className="border-t border-slate-100 dark:border-slate-800 pt-3">
+            <button
+              type="button"
+              onClick={() => { setLatexOpen((open) => !open); setImportMessage(''); }}
+              className="px-2.5 py-1 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 rounded-lg text-xs font-bold transition"
+            >
+              📥 Nhập đề từ LaTeX
+            </button>
+
+            {latexOpen && (
+              <div className="mt-2 space-y-2">
+                <textarea
+                  rows={8}
+                  value={latexText}
+                  onChange={(e) => { setLatexText(e.target.value); setImportMessage(''); }}
+                  placeholder={'Dán mã LaTeX của đề vào đây, ví dụ:\nCâu 1. Cho hàm số $y=x^2$. Tập xác định là\nA. $\\mathbb{R}$ B. $(0;+\\infty)$ C. $[0;+\\infty)$ D. $\\varnothing$\nĐáp án: B'}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono text-[11px]"
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleImportLatex}
+                    className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition"
+                  >
+                    Chuyển thành câu hỏi
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLatexOpen(false)}
+                    className="text-slate-500 dark:text-slate-400 hover:text-slate-700 text-xs font-semibold"
+                  >
+                    Đóng
+                  </button>
+                </div>
+                {importMessage && (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">{importMessage}</p>
+                )}
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Hỗ trợ "Câu 1. ... A. B. C. D.", khối ex_test \begin{ex}...\end{ex}, \choice, \choiceTF,
+                  \shortans, \loigiai. Đáp án mặc định: trắc nghiệm A, đúng/sai Đúng, điền đáp số để trống —
+                  hãy kiểm tra lại.
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="space-y-3 border-t border-slate-100 dark:border-slate-800 pt-3">
