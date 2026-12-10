@@ -48,6 +48,12 @@ const convertMathMacros = (text) => replaceBracedCommand(
   'hoac', 1, (body) => `\\left[\\begin{array}{l}${body.replace(/&/g, '')}\\end{array}\\right.`
 );
 
+// \systeme{a=b,c=d} (không có trong KaTeX): đổi thành hệ phương trình cases.
+const convertSysteme = (text) => replaceBracedCommand(
+  text.replace(/\\systeme(?:\[[^\]]*\])?(?=\{)/g, '\\systeme'),
+  'systeme', 1, (body) => `\\begin{cases}${body.replace(/\s*,\s*/g, '\\\\')}\\end{cases}`
+);
+
 // Lệnh định dạng chữ trong đề (thường gặp khi dán từ file .tex), bỏ vỏ giữ nội dung.
 const TEXT_MACROS = ['textrm', 'textsf', 'texttt', 'textbf', 'textit', 'emph', 'underline'];
 const convertTextMacros = (text) => TEXT_MACROS
@@ -55,9 +61,9 @@ const convertTextMacros = (text) => TEXT_MACROS
   .reduce((result, name) => replaceBracedCommand(result, name, 1, (body) => body), text);
 
 // ```latex ... ```, ```tikz ... ``` hoặc LaTeX/TikZ dán trực tiếp (kèm preamble tuỳ chọn).
-const FIGURE_RE = /```(?:latex|tikz|tex)[\s\S]*?```|(?:(?:\\usepackage(?:\[[^\]]*\])?\{[^{}]*\}|\\usetikzlibrary(?:\[[^\]]*\])?\{[^{}]*\}|\\usepgfplotslibrary(?:\[[^\]]*\])?\{[^{}]*\}|\\pgfplotsset(?:\[[^\]]*\])?\{[^{}]*\})\s*)*(?:\\begin\{(tikzpicture|tikzcd|circuitikz|axis|polaraxis|semilogxaxis|semilogyaxis|loglogaxis)\}[\s\S]*?\\end\{\1\}|\\begin\{venndiagram[23]?sets\}[\s\S]*?\\end\{venndiagram[23]?sets\}|\\chemfig\{(?:[^{}]|\{[^{}]*\})*\}|\\polylongdiv(?:\[[^\]]*\])?\{(?:[^{}]|\{[^{}]*\})*\}\{(?:[^{}]|\{[^{}]*\})*\}|\\systeme(?:\[[^\]]*\])?\{(?:[^{}]|\{[^{}]*\})*\})/gi;
+const FIGURE_RE = /```(?:latex|tikz|tex)[\s\S]*?```|(?:(?:\\usepackage(?:\[[^\]]*\])?\{[^{}]*\}|\\usetikzlibrary(?:\[[^\]]*\])?\{[^{}]*\}|\\usepgfplotslibrary(?:\[[^\]]*\])?\{[^{}]*\}|\\pgfplotsset(?:\[[^\]]*\])?\{[^{}]*\})\s*)*(?:\\begin\{(tikzpicture|tikzcd|circuitikz|axis|polaraxis|semilogxaxis|semilogyaxis|loglogaxis)\}[\s\S]*?\\end\{\1\}|\\begin\{venndiagram[23]?sets\}[\s\S]*?\\end\{venndiagram[23]?sets\}|\\chemfig\{(?:[^{}]|\{[^{}]*\})*\}|\\polylongdiv(?:\[[^\]]*\])?\{(?:[^{}]|\{[^{}]*\})*\}\{(?:[^{}]|\{[^{}]*\})*\})/gi;
 
-const cleanText = (text) => convertTextMacros(convertMathMacros(text))
+const cleanText = (text) => convertTextMacros(convertSysteme(convertMathMacros(text)))
   .replace(/\\(?:begin|end)\{(?:center|flushleft|flushright|itemize|enumerate|description)\}\s*/g, '')
   .replace(/\\item\b\s*/g, '\n• ')
   .trim();

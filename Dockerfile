@@ -5,6 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     texlive-latex-base \
     texlive-latex-extra \
     texlive-pictures \
+    texlive-plain-generic \
     texlive-lang-other \
     dvisvgm \
     && rm -rf /var/lib/apt/lists/*

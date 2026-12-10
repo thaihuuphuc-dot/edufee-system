@@ -230,7 +230,7 @@ const TIKZ_LIBRARIES = 'arrows.meta,calc,angles,quotes,intersections,patterns,po
 // Thư viện chỉ TeX Live/MiKTeX có; bundle tikzjax không chứa nên không đưa vào TIKZ_LIBRARIES.
 const FULL_TIKZ_LIBRARIES = `${TIKZ_LIBRARIES},shapes.misc,shapes.arrows,chains,trees,mindmap,decorations.text,decorations.fractals,topaths,automata`;
 // tkz-euclide, fillbetween (pgfplots library) và tiếng Việt có dấu cần TeX Live/MiKTeX đầy đủ.
-const LATEX_REQUIRES_FULL = /\\usepackage(?:\[[^\]]*\])?\{tkz-|\\usepackage(?:\[[^\]]*\])?\{pgf-pie\}|\\usepackage(?:\[[^\]]*\])?\{chemfig\}|\\usepgfplotslibrary\b|\\tkzTab\b|\\chemfig\b|\\(?:pie|pieDonut)\b|\\polylongdiv\b|\\begin\{venndiagram|\\systeme\b|\\multirow\b|[\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u1EF9]/;
+const LATEX_REQUIRES_FULL = /\\usepackage(?:\[[^\]]*\])?\{tkz-|\\usepackage(?:\[[^\]]*\])?\{pgf-pie\}|\\usepackage(?:\[[^\]]*\])?\{chemfig\}|\\usepgfplotslibrary\b|\\tkzTab\b|\\chemfig\b|\\(?:pie|pieDonut)\b|\\polylongdiv\b|\\begin\{venndiagram|\\multirow\b|[\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u1EF9]/;
 let fullTeXAvailable;
 
 function latexInputError(message) {
@@ -269,7 +269,6 @@ function buildStandaloneSource(code) {
   const usesTdplot = /\\(?:tdplotsetmaincoords|tdplot_main_coords|tdplotsetrotatedcoords)\b/.test(code);
   const usesPolynom = /\\polylongdiv\b|\\usepackage(?:\[[^\]]*\])?\{polynom\}/.test(code);
   const usesVenn = /\\begin\{venndiagram|\\usepackage(?:\[[^\]]*\])?\{venndiagram\}/.test(code);
-  const usesSysteme = /\\systeme\b|\\usepackage(?:\[[^\]]*\])?\{systeme\}/.test(code);
   const usesMultirow = /\\multirow\b|\\usepackage(?:\[[^\]]*\])?\{multirow\}/.test(code);
   const usesVietnamese = /[\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u1EF9]/.test(code);
   // Gói giáo viên đã tự nạp thì không nạp lại (tránh option clash).
@@ -295,7 +294,6 @@ function buildStandaloneSource(code) {
     usesTdplot ? pkg('tikz-3dplot') : '',
     usesPolynom ? pkg('polynom') : '',
     usesVenn ? pkg('venndiagram') : '',
-    usesSysteme ? pkg('systeme') : '',
     usesMultirow ? pkg('multirow') : '',
     preamble,
     '\\begin{document}',

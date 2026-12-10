@@ -15,16 +15,21 @@ như trên.`);
 });
 
 test('nhận lệnh vẽ hình không có tikzpicture', () => {
-  const parts = splitLatexParts(String.raw`Câu hỏi: \chemfig{H_2O} và \systeme{x+y=2,x-y=0}
+  const parts = splitLatexParts(String.raw`Câu hỏi: \chemfig{H_2O}
 \polylongdiv{x^2-1}{x-1}
 \begin{venndiagram2sets}\fillANotB\end{venndiagram2sets}`);
 
   const figures = parts.filter((part) => part.type === 'figure').map((part) => part.value);
-  assert.equal(figures.length, 4);
+  assert.equal(figures.length, 3);
   assert.match(figures[0], /^\\chemfig/);
-  assert.match(figures[1], /^\\systeme/);
-  assert.match(figures[2], /^\\polylongdiv/);
-  assert.match(figures[3], /^\\begin\{venndiagram2sets\}/);
+  assert.match(figures[1], /^\\polylongdiv/);
+  assert.match(figures[2], /^\\begin\{venndiagram2sets\}/);
+});
+
+test('đổi \\systeme sang hệ cases cho KaTeX', () => {
+  const [part] = splitLatexParts(String.raw`Hệ $\systeme{x+y=2, x-y=0}$`);
+  assert.equal(part.type, 'text');
+  assert.equal(part.value, String.raw`Hệ $\begin{cases}x+y=2\\x-y=0\end{cases}$`);
 });
 
 test('bỏ lệnh định dạng chữ và danh sách khi dán từ .tex', () => {
