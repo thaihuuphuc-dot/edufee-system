@@ -6,6 +6,7 @@ import TestCenter from './components/TestCenter';
 import TestManager from './components/TestManager';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
+import { buildTuitionMatrix, formatMonth, monthIndexOf } from './lib/tuition-months';
 
 import { 
   BarChart, Bar, PieChart, Pie, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, Legend
@@ -286,10 +287,14 @@ export default function App() {
     } finally { setLoading(false); }
   };
 
-  const openTuitionModal = (student) => {
+  const openTuitionModal = (student, missingMonth) => {
     const months = student.tuitionMonths?.length
-      ? student.tuitionMonths
+      ? [...student.tuitionMonths]
       : [{ month: student.month, amount: Number(student.monthlyFee) || 0, status: student.status, current: true }];
+    // Bấm ô "Thiếu" trong bảng nhiều tháng: điền sẵn tháng đó vào form.
+    if (missingMonth && !months.some(m => m.month === missingMonth)) {
+      months.push({ month: missingMonth, amount: Number(student.monthlyFee) || 0, status: 'UNPAID', current: false });
+    }
 
     setTuitionStudent(student);
     setTuitionDraft(months.map(m => ({
@@ -476,6 +481,9 @@ export default function App() {
       return matchesSearch && matchesGrade && matchesStatus;
     });
   }, [students, searchTerm, selectedGradeFilter, selectedStatusFilter]);
+
+  const tuitionMatrix = useMemo(() => buildTuitionMatrix(filteredStudents), [filteredStudents]);
+  const currentMonthIndex = useMemo(() => monthIndexOf(filteredStudents[0]?.month), [filteredStudents]);
 
   const stats = useMemo(() => {
     const totalStudents = students.length;
@@ -1130,6 +1138,83 @@ export default function App() {
                     </table>
                   </div>
                 </div>
+
+                {/* BẢNG HỌC PHÍ NHIỀU THÁNG */}
+                {tuitionMatrix.months.length > 0 && (
+                  <div className={`p-6 rounded-2xl border backdrop-blur-md ${cardBg} space-y-4 shadow-lg`}>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-4 border-current/10">
+                      <div>
+                        <h2 className="text-lg font-bold flex items-center gap-2">
+                          <Calendar className="w-5 h-5 text-emerald-400" /> Bảng học phí nhiều tháng
+                        </h2>
+                        <p className="text-xs opacity-60">Ô nét đứt màu vàng là tháng còn thiếu — bấm để bổ sung. Bấm ô khác để sửa.</p>
+                      </div>
+                      <p className="text-xs opacity-60">{filteredStudents.length} học sinh · {tuitionMatrix.months.length} tháng</p>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm border-collapse">
+                        <thead>
+                          <tr className="border-b border-current/10 text-[11px] uppercase opacity-70">
+                            <th className="p-2 text-left">Học sinh</th>
+                            {tuitionMatrix.months.map(index => (
+                              <th
+                                key={index}
+                                className={`p-2 text-center whitespace-nowrap ${index === currentMonthIndex ? 'text-emerald-500' : ''}`}
+                              >
+                                {formatMonth(index)}
+                                {index === currentMonthIndex && <span className="block text-[9px] tracking-wide">hiện tại</span>}
+                              </th>
+                            ))}
+                            <th className="p-2 text-center">Thiếu</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-current/5">
+                          {tuitionMatrix.rows.map(({ student, cells, missingCount }) => (
+                            <tr key={student.id ?? student.name}>
+                              <td className="p-2 whitespace-nowrap">
+                                <span className="font-semibold">{student.name}</span>
+                                <span className="ml-1.5 text-[11px] opacity-60">Lớp {student.grade}</span>
+                              </td>
+                              {cells.map(cell => {
+                                const paid = cell.record?.status === 'PAID';
+                                const label = cell.record ? (paid ? 'Đã đóng' : 'Chưa đóng') : (cell.missing ? 'Thiếu' : '—');
+                                const title = cell.record
+                                  ? `Tháng ${cell.month} · ${Number(cell.record.amount || 0).toLocaleString('vi-VN')} đ · ${paid ? 'Đã đóng' : 'Chưa đóng'}`
+                                  : cell.missing ? `Thiếu tháng ${cell.month} — bấm để bổ sung` : `Tháng ${cell.month} chưa có dữ liệu`;
+                                return (
+                                  <td key={cell.index} className="p-1 text-center">
+                                    <button
+                                      type="button"
+                                      onClick={() => openTuitionModal(student, cell.record || !cell.missing ? null : cell.month)}
+                                      title={title}
+                                      className={`w-full min-w-[68px] px-1.5 py-1 rounded-lg text-[10px] font-bold border transition ${
+                                        cell.record
+                                          ? paid
+                                            ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30 hover:bg-emerald-500/25'
+                                            : 'bg-rose-500/15 text-rose-500 border-rose-500/30 hover:bg-rose-500/25'
+                                          : cell.missing
+                                            ? 'border-dashed border-amber-500/70 text-amber-500 hover:bg-amber-500/10'
+                                            : 'border-current/10 opacity-25'
+                                      }`}
+                                    >
+                                      {label}
+                                    </button>
+                                  </td>
+                                );
+                              })}
+                              <td className="p-2 text-center whitespace-nowrap">
+                                {missingCount > 0
+                                  ? <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30">{missingCount} tháng</span>
+                                  : <span className="text-emerald-500 text-[11px] font-bold">Đủ</span>}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
               </>
             )}
 
