@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, FileText } from 'lucide-react';
 import TestRunner from './TestRunner';
 
-const GRADES = ['ALL', '6', '7', '10', '11', '12'];
+const GRADES = ['ALL', '6', '7', '8', '9', '10', '11', '12'];
 
 export default function TestCenter() {
   const [exams, setExams] = useState([]);
