@@ -909,6 +909,7 @@ app.post('/api/submissions', async (req, res) => {
     const review = exam.questions.map((question) => ({
       id: question.id,
       type: question.type,
+      points: question.points,
       question: question.question,
       options: question.options,
       correctOption: question.correctOption,

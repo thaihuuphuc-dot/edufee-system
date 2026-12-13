@@ -5,6 +5,7 @@ import GeometryEditor from './GeometryEditor';
 import Attachments from './Attachments';
 import { FIGURE_TEMPLATES } from '../lib/figure-templates';
 import { parseLatexExam } from '../lib/latex-import';
+import examCodeGuide from '../lib/exam-code-guide.md?raw';
 
 const newQuestion = () => ({
   id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -114,7 +115,16 @@ export default function TestManager({ adminToken }) {
       questions: [...prev.questions.filter((question) => question.question.trim()), ...questions]
     }));
     setLatexText('');
-    setImportMessage(`Đã thêm ${questions.length} câu hỏi. Nhớ kiểm tra lại đáp án đúng trước khi lưu đề.`);
+    setImportMessage(`Đã thêm ${questions.length} câu hỏi, gồm đáp án đúng và điểm đọc từ code. Nhớ kiểm tra lại trước khi lưu đề.`);
+  };
+
+  const handleCopyGuide = async () => {
+    try {
+      await navigator.clipboard.writeText(examCodeGuide);
+      setImportMessage('Đã sao chép hướng dẫn AI. Dán vào cửa sổ AI rồi thêm yêu cầu đề của bạn.');
+    } catch {
+      setImportMessage('Không sao chép được. Mở tệp client/src/lib/exam-code-guide.md để lấy hướng dẫn.');
+    }
   };
 
   const handleRemoveQuestion = (index) => {
@@ -293,7 +303,7 @@ export default function TestManager({ adminToken }) {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         <form ref={formRef} onSubmit={handleSubmit} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 shadow-sm">
           <h3 className="text-lg font-bold text-indigo-600 dark:text-indigo-400">
             {editingId ? 'Sửa bài kiểm tra' : 'Tạo bài kiểm tra mới'}
@@ -363,7 +373,7 @@ export default function TestManager({ adminToken }) {
               onClick={() => { setLatexOpen((open) => !open); setImportMessage(''); }}
               className="px-2.5 py-1 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-200 rounded-lg text-xs font-bold transition"
             >
-              📥 Nhập đề từ LaTeX
+              📥 Nhập đề từ code (LaTeX)
             </button>
 
             {latexOpen && (
@@ -372,7 +382,7 @@ export default function TestManager({ adminToken }) {
                   rows={8}
                   value={latexText}
                   onChange={(e) => { setLatexText(e.target.value); setImportMessage(''); }}
-                  placeholder={'Dán mã LaTeX của đề vào đây, ví dụ:\nCâu 1. Cho hàm số $y=x^2$. Tập xác định là\nA. $\\mathbb{R}$ B. $(0;+\\infty)$ C. $[0;+\\infty)$ D. $\\varnothing$\nĐáp án: B'}
+                  placeholder={'Dán mã đề vào đây, ví dụ:\nCâu 1. Cho hàm số $y=x^2$. Tập xác định là\nA. $\\mathbb{R}$ B. $(0;+\\infty)$ C. $[0;+\\infty)$ D. $\\varnothing$\n\\dapan{B}\n\\diem{1}'}
                   className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono text-[11px]"
                 />
                 <div className="flex items-center gap-2">
@@ -390,13 +400,29 @@ export default function TestManager({ adminToken }) {
                   >
                     Đóng
                   </button>
+                  <button
+                    type="button"
+                    onClick={handleCopyGuide}
+                    className="ml-auto px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition"
+                  >
+                    📋 Sao chép hướng dẫn cho AI
+                  </button>
                 </div>
                 {importMessage && (
                   <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">{importMessage}</p>
                 )}
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {'Hỗ trợ "Câu 1. ... A. B. C. D.", khối ex_test \\begin{ex}...\\end{ex}, \\choice, \\choiceTF, \\shortans, \\loigiai. Đáp án mặc định: trắc nghiệm A, đúng/sai Đúng, điền đáp số để trống — hãy kiểm tra lại.'}
-                </p>
+                <details className="rounded-lg border border-slate-200 dark:border-slate-700 p-2.5">
+                  <summary className="cursor-pointer text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+                    📘 Cú pháp đáp án đúng và điểm (bấm để xem)
+                  </summary>
+                  <pre className="mt-2 whitespace-pre-wrap font-mono text-[11px] text-slate-600 dark:text-slate-300">{String.raw`Trắc nghiệm:  \dapan{B}
+Đúng/Sai:     \dapan{Đ,S,Đ,S}
+Điền đáp số:  \shortans{4}
+Điểm câu hỏi: \diem{2.5}`}</pre>
+                  <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    Đáp án và điểm nằm ngay trong code khi dán vào, không phải bấm chọn lại.
+                  </p>
+                </details>
               </div>
             )}
           </div>
@@ -631,11 +657,14 @@ export default function TestManager({ adminToken }) {
           }}
         />
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-3 flex flex-col shadow-sm">
-          <h3 className="text-lg font-bold text-emerald-600 dark:text-emerald-400 border-b border-slate-100 dark:border-slate-800 pb-2">
-            👁️ Xem trước đề
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-3 flex flex-col shadow-sm lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)]">
+          <h3 className="text-lg font-bold text-emerald-600 dark:text-emerald-400 border-b border-slate-100 dark:border-slate-800 pb-2 flex flex-wrap items-center justify-between gap-2">
+            <span>👁️ Xem trước đề</span>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {form.questions.length} câu · {formatPoints(form.questions.reduce((sum, question) => sum + (Number(question.points) || 1), 0))} điểm
+            </span>
           </h3>
-          <div className="flex-1 bg-slate-50 dark:bg-slate-950/60 rounded-xl p-4 border border-slate-200 dark:border-slate-800 overflow-y-auto max-h-[650px]">
+          <div className="flex-1 min-h-0 bg-slate-50 dark:bg-slate-950/60 rounded-xl p-4 border border-slate-200 dark:border-slate-800 overflow-y-auto max-h-[650px] lg:max-h-none">
             {form.questions.length === 0 ? (
               <p className="text-sm text-slate-400 italic">Thêm câu hỏi để xem trước đề.</p>
             ) : (

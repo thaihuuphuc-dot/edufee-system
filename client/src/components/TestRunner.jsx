@@ -5,6 +5,7 @@ import GeoGebraEmbed from './GeoGebraEmbed';
 import Attachments from './Attachments';
 
 const normalize = (value) => String(value ?? '').trim().toLowerCase();
+const formatPoints = (value) => Number(Number(value || 0).toFixed(2));
 
 const optionButtonClass = (isSubmitted, isSelected, isCorrectOption) => {
   if (isSubmitted && isCorrectOption) {
@@ -213,6 +214,9 @@ export default function TestRunner({ questions = [], examId, examTitle = '', dur
               <div className="flex items-start justify-between gap-2">
                 <div className="font-medium text-slate-800 dark:text-slate-200 text-sm leading-relaxed flex items-start gap-1.5">
                   <span className="font-bold text-indigo-600 dark:text-indigo-400 whitespace-nowrap">Câu {idx + 1}:</span>
+                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap bg-slate-200 dark:bg-slate-700/60 px-1.5 py-0.5 rounded-full mt-0.5">
+                    {formatPoints(question.points || 1)}đ
+                  </span>
                   <div className="min-w-0 flex-1">
                     <MathText text={question.question} className="block!" />
                   </div>

@@ -75,6 +75,63 @@ d) $4$ là số lẻ (Sai)
   assert.deepEqual(questions[0].options, ['$1+1=2$', '$1+1=3$', '$2$ là số nguyên tố', '$4$ là số lẻ']);
 });
 
+test('đọc đáp án và điểm bằng \\dapan và \\diem', () => {
+  const { questions } = parseLatexExam(String.raw`
+Câu 1. Cho $2x=4$. Nghiệm là
+A. $x=1$
+B. $x=2$
+C. $x=3$
+D. $x=4$
+\dapan{B}
+\diem{2.5}
+
+Câu 2. Xét các mệnh đề
+a) $2$ là số nguyên tố
+b) $1>2$
+c) $0$ là số chẵn
+d) $3^2=6$
+\dapan{Đ,S,Đ,S}
+\diem{1.5}
+
+Câu 3. Tính $\int_0^1 x\,dx$
+\shortans{\frac{1}{2}}
+\diem{2}
+`);
+
+  assert.equal(questions.length, 3);
+  assert.equal(questions[0].correctOption, 1);
+  assert.equal(questions[0].points, 2.5);
+  assert.deepEqual(questions[1].correctAnswers, [true, false, true, false]);
+  assert.equal(questions[1].points, 1.5);
+  assert.equal(questions[2].correctAnswer, String.raw`\frac{1}{2}`);
+  assert.equal(questions[2].points, 2);
+});
+
+test('đọc "Đáp án đúng" và 4 giá trị đúng/sai dạng Đúng/Sai', () => {
+  const { questions } = parseLatexExam(String.raw`
+Câu 1. Chọn đáp án đúng
+A. Sai
+B. Đúng
+C. Sai
+D. Sai
+Đáp án đúng: B
+\diem{1}
+
+Câu 2. Xét các mệnh đề
+a) Ý một
+b) Ý hai
+c) Ý ba
+d) Ý bốn
+\dapan{Đúng,Sai,Đúng,Sai}
+\diem{2}
+`);
+
+  assert.equal(questions[0].correctOption, 1);
+  assert.equal(questions[0].points, 1);
+  assert.deepEqual(questions[1].correctAnswers, [true, false, true, false]);
+  assert.equal(questions[1].points, 2);
+});
+
 test('trả về rỗng khi không có nội dung', () => {
   assert.deepEqual(parseLatexExam('   '), { title: '', questions: [] });
 });

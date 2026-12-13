@@ -106,6 +106,25 @@ const splitAnswerSuffix = (text) => {
   return { text: text.slice(0, match.index).trim(), value: /^Đ/i.test(match[1]) };
 };
 
+const parsePoints = (value) => {
+  const points = Number(String(value).replace(',', '.'));
+  return Number.isFinite(points) && points > 0 ? Math.round(points * 100) / 100 : 1;
+};
+
+// \dapan{Đ,S,Đ,S} / \dapan{Đúng, Sai, Đúng, Sai} / \dapan{1,0,1,0} cho câu đúng/sai.
+const parseBooleanSequence = (value) => {
+  const tokens = String(value).split(/[\s,;]+/).filter(Boolean);
+  if (tokens.length !== 4) return null;
+
+  const parsed = tokens.map((token) => {
+    if (/^(đ|đúng|t|true|1)$/i.test(token)) return true;
+    if (/^(s|sai|f|false|0)$/i.test(token)) return false;
+    return null;
+  });
+
+  return parsed.every((item) => item !== null) ? parsed : null;
+};
+
 const parseBlock = (raw, index) => {
   let body = cleanText(raw);
   const id = `import-${Date.now().toString(36)}-${index}`;
@@ -113,21 +132,29 @@ const parseBlock = (raw, index) => {
   const explanation = extractCommand(body, 'loigiai');
   body = explanation.text;
 
+  const pointsCommand = extractCommand(body, 'diem');
+  body = pointsCommand.text;
+  const points = parsePoints(pointsCommand.value);
+
   let correctAnswer = '';
   const shortAnswer = extractCommand(body, 'shortans');
   body = shortAnswer.text;
   if (shortAnswer.value) correctAnswer = cleanText(shortAnswer.value).trim();
 
   let answerLetter = '';
+  let answerValues = null;
   const dapan = extractCommand(body, 'dapan');
   body = dapan.text;
   if (dapan.value) {
     const value = cleanText(dapan.value).trim();
     if (/^[A-D]$/i.test(value)) answerLetter = value.toUpperCase();
-    else if (!correctAnswer) correctAnswer = value;
+    else {
+      answerValues = parseBooleanSequence(value);
+      if (!correctAnswer && !answerValues) correctAnswer = value;
+    }
   }
 
-  const answerLine = /(?:^|\n)[ \t]*(?:Đáp án|ĐA|Answer)[ \t]*[:.]?[ \t]*([A-D])\b[^\n]*/i;
+  const answerLine = /(?:^|\n)[ \t]*(?:Đáp án(?:\s+đúng)?|ĐA|Answer)[ \t]*[:.]?[ \t]*([A-D])\b[^\n]*/i;
   const answerMatch = body.match(answerLine);
   if (answerMatch) {
     answerLetter = answerMatch[1].toUpperCase();
@@ -136,6 +163,7 @@ const parseBlock = (raw, index) => {
 
   const base = {
     id,
+    points,
     correctAnswer,
     correctOption: 0,
     correctAnswers: [true, true, true, true],
@@ -178,7 +206,7 @@ const parseBlock = (raw, index) => {
       type: 'true_false',
       question: body.trim(),
       options: groups.map((group) => cleanText(group.replace(/\\True\b|\\False\b/gi, '')).trim()),
-      correctAnswers: groups.map((group) => !/\\False\b/i.test(group))
+      correctAnswers: answerValues || groups.map((group) => !/\\False\b/i.test(group))
     };
   }
 
@@ -190,12 +218,12 @@ const parseBlock = (raw, index) => {
       type: 'true_false',
       question: plainTF.head,
       options: statements.map((statement) => statement.text),
-      correctAnswers: statements.map((statement) => statement.value)
+      correctAnswers: answerValues || statements.map((statement) => statement.value)
     };
   }
 
   if (!correctAnswer) {
-    const shortLine = /(?:^|\n)[ \t]*(?:Đáp số|Đáp án|Kết quả)[ \t]*[:.]?[ \t]*([^\n]+)/i;
+    const shortLine = /(?:^|\n)[ \t]*(?:Đáp số|Đáp án(?:\s+đúng)?|Kết quả)[ \t]*[:.]?[ \t]*([^\n]+)/i;
     const shortMatch = body.match(shortLine);
     if (shortMatch) {
       correctAnswer = cleanText(shortMatch[1]).trim();
@@ -211,7 +239,7 @@ const parseBlock = (raw, index) => {
     type: 'short_answer',
     question,
     options: [],
-    correctAnswer
+    correctAnswer: correctAnswer || answerLetter
   };
 };
 
