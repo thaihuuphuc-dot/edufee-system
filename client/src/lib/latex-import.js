@@ -111,6 +111,16 @@ const parsePoints = (value) => {
   return Number.isFinite(points) && points > 0 ? Math.round(points * 100) / 100 : 1;
 };
 
+const normalizeDuration = (value) => {
+  const minutes = Math.floor(Number(String(value).replace(',', '.')));
+  return Number.isFinite(minutes) && minutes > 0 ? minutes : 0;
+};
+
+const normalizeGrade = (value) => {
+  const grade = cleanText(value).trim().replace(/^(?:khối|lớp)\s*/i, '');
+  return /^(?:[6-9]|1[0-2])$/.test(grade) ? grade : '';
+};
+
 // \dapan{Đ,S,Đ,S} / \dapan{Đúng, Sai, Đúng, Sai} / \dapan{1,0,1,0} cho câu đúng/sai.
 const parseBooleanSequence = (value) => {
   const tokens = String(value).split(/[\s,;]+/).filter(Boolean);
@@ -260,13 +270,29 @@ export function parseLatexExam(source = '') {
     .replace(/\\\(/g, '$')
     .replace(/\\\)/g, '$');
 
+  const titleCommand = extractCommand(text, 'tieude');
+  text = titleCommand.text;
+  const gradeCommand = extractCommand(text, 'khoi');
+  text = gradeCommand.text;
+  const descriptionCommand = extractCommand(text, 'mota');
+  text = descriptionCommand.text;
+  const durationCommand = extractCommand(text, 'thoigian');
+  text = durationCommand.text;
+
+  const metadata = {
+    title: cleanText(titleCommand.value).trim(),
+    grade: normalizeGrade(gradeCommand.value),
+    description: cleanText(descriptionCommand.value).trim(),
+    durationMinutes: durationCommand.value ? normalizeDuration(durationCommand.value) : null
+  };
+
   const exRegexp = /\\begin\{(?:ex|bt|vd)\}(?:\[[^\]]*\])?([\s\S]*?)\\end\{(?:ex|bt|vd)\}/g;
   const exBlocks = [...text.matchAll(exRegexp)].map((match) => match[1]);
 
   const toQuestions = (blocks) => blocks.map((block, index) => parseBlock(block, index)).filter(Boolean);
 
   if (exBlocks.length > 0) {
-    return { title: '', questions: toQuestions(exBlocks) };
+    return { ...metadata, questions: toQuestions(exBlocks) };
   }
 
   const cleaned = cleanText(text);
@@ -277,12 +303,12 @@ export function parseLatexExam(source = '') {
 
   if (marks.length === 0) {
     const only = cleaned.trim();
-    return { title: '', questions: only ? toQuestions([only]) : [] };
+    return { ...metadata, questions: only ? toQuestions([only]) : [] };
   }
 
   const head = cleaned.slice(0, marks[0].start).trim();
   const title = head && head.length <= 150 ? head.split('\n')[0].trim() : '';
   const blocks = marks.map((mark, index) => cleaned.slice(mark.end, index + 1 < marks.length ? marks[index + 1].start : cleaned.length));
 
-  return { title, questions: toQuestions(blocks) };
+  return { ...metadata, title: metadata.title || title, questions: toQuestions(blocks) };
 }

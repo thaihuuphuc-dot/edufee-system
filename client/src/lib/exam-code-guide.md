@@ -14,23 +14,31 @@ Chỉ trả về mã đề, không giải thích thêm.
 QUY TẮC BẮT BUỘC:
 
 1. Mỗi câu bắt đầu bằng `Câu N.` (N = 1, 2, 3...).
-2. Mỗi câu kết thúc bằng một dòng `\diem{số_điểm}`.
+2. Đầu đề có thể ghi khối, mô tả và thời gian bằng các lệnh:
+   - `\khoi{8}` — khối lớp 6, 7, 8, 9, 10, 11 hoặc 12.
+   - `\mota{...}` — mô tả ngắn của đề.
+   - `\thoigian{45}` — số phút làm bài; `\thoigian{0}` là không giới hạn.
+   - `\tieude{...}` — tiêu đề; nếu không có thì dòng chữ đầu tiên trước `Câu 1.` là tiêu đề.
+3. Mỗi câu kết thúc bằng một dòng `\diem{số_điểm}`.
    - Điểm có thể là số nguyên hoặc số lẻ: `\diem{1}`, `\diem{0.5}`, `\diem{2.5}`.
    - Tổng điểm đề là tổng các `\diem`, không bắt buộc bằng 10.
-3. Trắc nghiệm: có đúng 4 lựa chọn `A.`, `B.`, `C.`, `D.`, sau đó ghi đáp án đúng bằng `\dapan{X}`
+4. Trắc nghiệm: có đúng 4 lựa chọn `A.`, `B.`, `C.`, `D.`, sau đó ghi đáp án đúng bằng `\dapan{X}`
    với X là A, B, C hoặc D.
-4. Đúng/Sai: có đúng 4 ý `a)`, `b)`, `c)`, `d)`, sau đó ghi đáp án bằng
+5. Đúng/Sai: có đúng 4 ý `a)`, `b)`, `c)`, `d)`, sau đó ghi đáp án bằng
    `\dapan{Đ,S,Đ,S}` (4 giá trị, mỗi ý Đúng hoặc Sai).
-5. Điền đáp số: ghi đáp án đúng bằng `\shortans{nội_dung_đáp_án}`.
-6. Lời giải (không bắt buộc): đặt trong `\loigiai{...}`.
-7. Công thức Toán đặt trong `$...$` (trong dòng) hoặc `$$...$$` (xuống dòng).
-8. Hình vẽ: dán thẳng khối `\begin{tikzpicture}...\end{tikzpicture}`, không bọc trong `$`.
-9. Không cần `\documentclass`, `\usepackage`, `\begin{document}`, `\end{document}`.
+6. Điền đáp số: ghi đáp án đúng bằng `\shortans{nội_dung_đáp_án}`.
+7. Lời giải (không bắt buộc): đặt trong `\loigiai{...}`.
+8. Công thức Toán đặt trong `$...$` (trong dòng) hoặc `$$...$$` (xuống dòng).
+9. Hình vẽ: dán thẳng khối `\begin{tikzpicture}...\end{tikzpicture}`, không bọc trong `$`.
+10. Không cần `\documentclass`, `\usepackage`, `\begin{document}`, `\end{document}`.
 
 MẪU ĐÚNG:
 
 ```
-KIỂM TRA 15 PHÚT - HÀM SỐ
+\khoi{10}
+\mota{Kiểm tra 15 phút chương hàm số}
+\thoigian{15}
+\tieude{KIỂM TRA 15 PHÚT - HÀM SỐ}
 
 Câu 1. Cho hàm số $y=x^2$. Tập xác định của hàm số là
 A. $\mathbb{R}$
@@ -55,6 +63,26 @@ Câu 3. Tính $\int_0^1 x\,dx$.
 ```
 
 Bây giờ hãy soạn: **[mô tả đề bạn muốn ở đây]**
+
+---
+
+## Khối lớp, mô tả, thời gian
+
+Đặt các lệnh này ở đầu đề:
+
+```
+\khoi{8}
+\mota{Ôn tập chương 1 - Đại số}
+\thoigian{45}
+\tieude{KIỂM TRA 45 PHÚT}
+```
+
+- `\khoi{...}`: nhận 6, 7, 8, 9, 10, 11, 12.
+- `\mota{...}`: mô tả hiển thị dưới tiêu đề.
+- `\thoigian{...}`: số phút; `0` là không giới hạn.
+- `\tieude{...}`: không bắt buộc. Nếu bỏ qua, dòng đầu tiên trước `Câu 1.` là tiêu đề.
+- Khi bấm **Thay thế toàn bộ đề**, các thông tin này được điền luôn vào form.
+  Khi bấm **Thêm vào đề hiện tại**, chỉ câu hỏi được thêm, thông tin đề giữ nguyên.
 
 ---
 

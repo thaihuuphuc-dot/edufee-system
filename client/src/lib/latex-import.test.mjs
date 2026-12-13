@@ -132,8 +132,39 @@ d) Ý bốn
   assert.equal(questions[1].points, 2);
 });
 
+test('đọc tiêu đề, khối, mô tả và thời gian từ code', () => {
+  const result = parseLatexExam(String.raw`
+\tieude{KIỂM TRA 45 PHÚT}
+\khoi{8}
+\mota{Ôn tập chương 1}
+\thoigian{45}
+
+Câu 1. Chọn đáp án đúng
+A. Sai
+B. Đúng
+C. Sai
+D. Sai
+\dapan{B}
+\diem{1}
+`);
+
+  assert.equal(result.title, 'KIỂM TRA 45 PHÚT');
+  assert.equal(result.grade, '8');
+  assert.equal(result.description, 'Ôn tập chương 1');
+  assert.equal(result.durationMinutes, 45);
+  assert.equal(result.questions.length, 1);
+  assert.equal(result.questions[0].correctOption, 1);
+  assert.equal(parseLatexExam(String.raw`\khoi{5}`).grade, '');
+});
+
 test('trả về rỗng khi không có nội dung', () => {
-  assert.deepEqual(parseLatexExam('   '), { title: '', questions: [] });
+  assert.deepEqual(parseLatexExam('   '), {
+    title: '',
+    grade: '',
+    description: '',
+    durationMinutes: null,
+    questions: []
+  });
 });
 
 test('giữ nguyên khối TikZ khi import đề', () => {

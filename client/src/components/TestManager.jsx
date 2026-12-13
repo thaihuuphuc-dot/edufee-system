@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pencil, Trash2, Plus, Save, X } from 'lucide-react';
+import { Pencil, Trash2, Plus, Save, X, ChevronDown } from 'lucide-react';
 import TestRunner from './TestRunner';
 import GeometryEditor from './GeometryEditor';
 import Attachments from './Attachments';
@@ -41,6 +41,7 @@ export default function TestManager({ adminToken }) {
   const [latexOpen, setLatexOpen] = useState(false);
   const [latexText, setLatexText] = useState('');
   const [importMessage, setImportMessage] = useState('');
+  const [openQuestion, setOpenQuestion] = useState(null);
   const [submissions, setSubmissions] = useState([]);
   const [loadingSubmissions, setLoadingSubmissions] = useState(true);
   const [openScores, setOpenScores] = useState(null);
@@ -100,10 +101,14 @@ export default function TestManager({ adminToken }) {
     });
   };
 
-  const handleAddQuestion = () => setForm((prev) => ({ ...prev, questions: [...prev.questions, newQuestion()] }));
+  const handleAddQuestion = () => {
+    const question = newQuestion();
+    setOpenQuestion(question.id);
+    setForm((prev) => ({ ...prev, questions: [...prev.questions, question] }));
+  };
 
   const handleImportLatex = (replace = false) => {
-    const { title, questions } = parseLatexExam(latexText);
+    const { title, grade, description, durationMinutes, questions } = parseLatexExam(latexText);
     if (questions.length === 0) {
       setImportMessage('Không tìm thấy câu hỏi nào trong mã LaTeX. Kiểm tra lại các mốc "Câu 1." hoặc \\begin{ex}.');
       return;
@@ -112,9 +117,13 @@ export default function TestManager({ adminToken }) {
     setForm((prev) => ({
       ...prev,
       title: replace ? (title || prev.title) : (prev.title.trim() ? prev.title : title),
+      grade: replace && grade ? grade : prev.grade,
+      description: replace && description ? description : prev.description,
+      durationMinutes: replace && durationMinutes !== null ? durationMinutes : prev.durationMinutes,
       questions: replace ? questions : [...prev.questions.filter((question) => question.question.trim()), ...questions]
     }));
     setLatexText('');
+    setOpenQuestion(null);
     setImportMessage(`Đã ${replace ? 'thay thế bằng' : 'thêm'} ${questions.length} câu hỏi, gồm đáp án đúng và điểm đọc từ code. Nhớ kiểm tra lại trước khi lưu đề.`);
   };
 
@@ -227,6 +236,7 @@ export default function TestManager({ adminToken }) {
   const resetForm = () => {
     setForm(newForm());
     setEditingId(null);
+    setOpenQuestion(null);
     setMessage({ type: '', text: '' });
   };
 
@@ -251,6 +261,7 @@ export default function TestManager({ adminToken }) {
         attachments: Array.isArray(question.attachments) ? question.attachments : []
       }))
     });
+    setOpenQuestion(null);
     setMessage({ type: '', text: '' });
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -442,9 +453,10 @@ export default function TestManager({ adminToken }) {
                   <pre className="mt-2 whitespace-pre-wrap font-mono text-[11px] text-slate-600 dark:text-slate-300">{String.raw`Trắc nghiệm:  \dapan{B}
 Đúng/Sai:     \dapan{Đ,S,Đ,S}
 Điền đáp số:  \shortans{4}
-Điểm câu hỏi: \diem{2.5}`}</pre>
+Điểm câu hỏi: \diem{2.5}
+Khối, giờ:    \khoi{8}  \thoigian{45}`}</pre>
                   <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                    Đáp án và điểm nằm ngay trong code khi dán vào, không phải bấm chọn lại.
+                    Đáp án, điểm và thông tin đề nằm ngay trong code khi dán vào, không phải bấm chọn lại.
                   </p>
                 </details>
               </div>
@@ -465,19 +477,40 @@ export default function TestManager({ adminToken }) {
               </button>
             </div>
 
-            {form.questions.map((question, qIdx) => (
-              <div key={question.id || qIdx} className="p-3 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2.5 text-xs">
-                <div className="flex justify-between items-center">
-                  <span className="font-bold text-indigo-500">Câu #{qIdx + 1}</span>
+            {form.questions.map((question, qIdx) => {
+              const key = question.id || qIdx;
+              const isOpen = openQuestion === key;
+              return (
+              <div key={key} className="bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+                <div className="flex items-center gap-2 p-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setOpenQuestion(isOpen ? null : key)}
+                    className="flex flex-1 items-center gap-2 min-w-0 text-left cursor-pointer"
+                  >
+                    <span className="font-bold text-indigo-500 whitespace-nowrap">Câu #{qIdx + 1}</span>
+                    <span className="hidden sm:inline text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded-full whitespace-nowrap">
+                      {question.type === 'true_false' ? 'Đúng/Sai' : question.type === 'short_answer' ? 'Điền đáp số' : 'Trắc nghiệm'}
+                    </span>
+                    <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                      {formatPoints(question.points || 1)}đ
+                    </span>
+                    <span className="truncate text-slate-500 dark:text-slate-400">
+                      {(question.question || '').replace(/\s+/g, ' ').slice(0, 70) || 'Chưa có nội dung'}
+                    </span>
+                    <ChevronDown className={`w-4 h-4 ml-auto shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleRemoveQuestion(qIdx)}
-                    className="text-rose-500 hover:text-rose-700 font-semibold"
+                    className="text-rose-500 hover:text-rose-700 font-semibold px-1 shrink-0"
                   >
-                    Xóa câu này
+                    Xóa
                   </button>
                 </div>
 
+                {isOpen && (
+                <div className="space-y-2.5 border-t border-slate-200 dark:border-slate-700 p-3">
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <select
@@ -647,8 +680,11 @@ export default function TestManager({ adminToken }) {
                   onChange={(e) => handleQuestionField(qIdx, 'explanation', e.target.value)}
                   className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
                 />
+                </div>
+                )}
               </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="flex gap-2">
