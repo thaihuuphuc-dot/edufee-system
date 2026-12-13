@@ -526,8 +526,8 @@ Khối, giờ:    \khoi{8}  \thoigian{45}`}</pre>
                       Điểm
                       <input
                         type="number"
-                        min="0.1"
-                        step="0.5"
+                        min="0.01"
+                        step="any"
                         value={question.points ?? 1}
                         onChange={(e) => handleQuestionField(qIdx, 'points', e.target.value)}
                         className="w-16 px-1.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100"
