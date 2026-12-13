@@ -2,7 +2,7 @@
 
 Dùng nguyên khối **Prompt mẫu** dưới đây, thay phần cuối bằng yêu cầu đề bạn muốn.
 AI trả về mã đúng định dạng thì dán vào mục **📥 Nhập đề từ LaTeX** trong Ngân hàng bài kiểm tra,
-bấm **Chuyển thành câu hỏi** là có luôn câu hỏi, đáp án đúng, điểm từng câu và lời giải.
+bấm **Thay thế toàn bộ đề** (hoặc **Thêm vào đề hiện tại**) là có luôn câu hỏi, đáp án đúng, điểm từng câu và lời giải.
 
 ---
 

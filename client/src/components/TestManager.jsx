@@ -102,7 +102,7 @@ export default function TestManager({ adminToken }) {
 
   const handleAddQuestion = () => setForm((prev) => ({ ...prev, questions: [...prev.questions, newQuestion()] }));
 
-  const handleImportLatex = () => {
+  const handleImportLatex = (replace = false) => {
     const { title, questions } = parseLatexExam(latexText);
     if (questions.length === 0) {
       setImportMessage('Không tìm thấy câu hỏi nào trong mã LaTeX. Kiểm tra lại các mốc "Câu 1." hoặc \\begin{ex}.');
@@ -111,19 +111,36 @@ export default function TestManager({ adminToken }) {
 
     setForm((prev) => ({
       ...prev,
-      title: prev.title.trim() ? prev.title : title,
-      questions: [...prev.questions.filter((question) => question.question.trim()), ...questions]
+      title: replace ? (title || prev.title) : (prev.title.trim() ? prev.title : title),
+      questions: replace ? questions : [...prev.questions.filter((question) => question.question.trim()), ...questions]
     }));
     setLatexText('');
-    setImportMessage(`Đã thêm ${questions.length} câu hỏi, gồm đáp án đúng và điểm đọc từ code. Nhớ kiểm tra lại trước khi lưu đề.`);
+    setImportMessage(`Đã ${replace ? 'thay thế bằng' : 'thêm'} ${questions.length} câu hỏi, gồm đáp án đúng và điểm đọc từ code. Nhớ kiểm tra lại trước khi lưu đề.`);
   };
 
   const handleCopyGuide = async () => {
+    const fallbackCopy = () => {
+      const area = document.createElement('textarea');
+      area.value = examCodeGuide;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      const copied = document.execCommand('copy');
+      document.body.removeChild(area);
+      return copied;
+    };
+
     try {
+      if (!navigator.clipboard) throw new Error('no clipboard');
       await navigator.clipboard.writeText(examCodeGuide);
       setImportMessage('Đã sao chép hướng dẫn AI. Dán vào cửa sổ AI rồi thêm yêu cầu đề của bạn.');
     } catch {
-      setImportMessage('Không sao chép được. Mở tệp client/src/lib/exam-code-guide.md để lấy hướng dẫn.');
+      if (fallbackCopy()) {
+        setImportMessage('Đã sao chép hướng dẫn AI. Dán vào cửa sổ AI rồi thêm yêu cầu đề của bạn.');
+      } else {
+        setImportMessage('Không sao chép được. Mở tệp client/src/lib/exam-code-guide.md để lấy hướng dẫn.');
+      }
     }
   };
 
@@ -385,13 +402,20 @@ export default function TestManager({ adminToken }) {
                   placeholder={'Dán mã đề vào đây, ví dụ:\nCâu 1. Cho hàm số $y=x^2$. Tập xác định là\nA. $\\mathbb{R}$ B. $(0;+\\infty)$ C. $[0;+\\infty)$ D. $\\varnothing$\n\\dapan{B}\n\\diem{1}'}
                   className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono text-[11px]"
                 />
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={handleImportLatex}
+                    onClick={() => handleImportLatex(false)}
                     className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold transition"
                   >
-                    Chuyển thành câu hỏi
+                    ➕ Thêm vào đề hiện tại
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleImportLatex(true)}
+                    className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-white rounded-lg text-xs font-bold transition"
+                  >
+                    ♻️ Thay thế toàn bộ đề
                   </button>
                   <button
                     type="button"
@@ -403,7 +427,7 @@ export default function TestManager({ adminToken }) {
                   <button
                     type="button"
                     onClick={handleCopyGuide}
-                    className="ml-auto px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition"
+                    className="sm:ml-auto px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition"
                   >
                     📋 Sao chép hướng dẫn cho AI
                   </button>
