@@ -4,6 +4,11 @@ import TestRunner from './TestRunner';
 
 const GRADES = ['ALL', '6', '7', '8', '9', '10', '11', '12'];
 
+const totalPoints = (exam) => {
+  const points = exam.totalPoints ?? (exam.questions || []).reduce((sum, question) => sum + (Number(question.points) || 1), 0);
+  return Number(Number(points).toFixed(2));
+};
+
 export default function TestCenter() {
   const [exams, setExams] = useState([]);
   const [selectedGrade, setSelectedGrade] = useState('ALL');
@@ -44,7 +49,7 @@ export default function TestCenter() {
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-2">
           <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">{activeExam.title}</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Lớp {activeExam.grade} · {activeExam.questions?.length || 0} câu
+            Lớp {activeExam.grade} · {activeExam.questions?.length || 0} câu · {totalPoints(activeExam)} điểm
             {activeExam.durationMinutes > 0 && ` · ⏱️ ${activeExam.durationMinutes} phút`}
             {activeExam.createdAt && ` · ${new Date(activeExam.createdAt).toLocaleDateString('vi-VN')}`}
           </p>
@@ -106,7 +111,7 @@ export default function TestCenter() {
               )}
               <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                 <span className="inline-flex items-center gap-1">
-                  <FileText className="w-3.5 h-3.5" /> {exam.questions?.length || 0} câu
+                  <FileText className="w-3.5 h-3.5" /> {exam.questions?.length || 0} câu · {totalPoints(exam)} điểm
                   {exam.durationMinutes > 0 && ` · ⏱️ ${exam.durationMinutes} phút`}
                 </span>
                 <span>{new Date(exam.createdAt).toLocaleDateString('vi-VN')}</span>

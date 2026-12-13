@@ -43,6 +43,22 @@ test('gradeExam trả 0 điểm khi học sinh bỏ trống', () => {
   assert.equal(result.answers[0].userAnswer, '');
 });
 
+test('gradeExam chấm điểm theo trọng số từng câu', () => {
+  const result = gradeExam([
+    { ...multipleChoice, points: 2.5 },
+    { ...trueFalse, points: 1 },
+    { ...shortAnswer, points: 0.5 }
+  ], [
+    { questionIndex: 0, userAnswer: 'B' },
+    { questionIndex: 1, userAnswer: ['true', 'false', 'true', 'false'] },
+    { questionIndex: 2, userAnswer: 'sai' }
+  ]);
+
+  assert.equal(result.score, 3.5);
+  assert.equal(result.totalPoints, 4);
+  assert.equal(result.totalQuestions, 3);
+});
+
 test('normalizeQuestions loại bỏ đề không hợp lệ và chuẩn hóa dữ liệu', () => {
   assert.equal(normalizeQuestions([]), null);
   assert.equal(normalizeQuestions([{ type: 'multiple_choice', question: '  ' }]), null);
@@ -52,6 +68,7 @@ test('normalizeQuestions loại bỏ đề không hợp lệ và chuẩn hóa d�
   const cleaned = normalizeQuestions([{
     id: 'q1',
     type: 'multiple_choice',
+    points: '2.5',
     question: '  1 + 1 = ?  ',
     options: [' 1 ', ' 2 '],
     correctOption: 9,
@@ -60,6 +77,7 @@ test('normalizeQuestions loại bỏ đề không hợp lệ và chuẩn hóa d�
   }]);
 
   assert.equal(cleaned.length, 1);
+  assert.equal(cleaned[0].points, 2.5);
   assert.equal(cleaned[0].question, '1 + 1 = ?');
   assert.equal(cleaned[0].correctOption, 1);
   assert.equal(cleaned[0].geogebraId, 'm7v2wz8x');
@@ -73,7 +91,7 @@ test('sanitizeQuestion ẩn đáp án trước khi trả đề cho học sinh', 
     correctAnswers: [true, true, true, true]
   });
 
-  assert.deepEqual(Object.keys(safe).sort(), ['attachments', 'geogebraId', 'id', 'options', 'question', 'type']);
+  assert.deepEqual(Object.keys(safe).sort(), ['attachments', 'geogebraId', 'id', 'options', 'points', 'question', 'type']);
   assert.equal(safe.correctOption, undefined);
   assert.equal(safe.correctAnswer, undefined);
   assert.equal(safe.explanation, undefined);

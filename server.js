@@ -12,7 +12,7 @@ const multer = require('multer');
 const mongoose = require('mongoose');
 const tex2svg = require('node-tikzjax').default;
 const { buildTuitionMonths } = require('./tuition');
-const { gradeExam, normalizeDurationMinutes, normalizeQuestions, sanitizeQuestion } = require('./exam');
+const { gradeExam, normalizeDurationMinutes, normalizePoints, normalizeQuestions, sanitizeQuestion } = require('./exam');
 
 const execFileAsync = promisify(execFile);
 
@@ -67,6 +67,7 @@ const Post = mongoose.model('Post', postSchema);
 const questionSchema = new mongoose.Schema({
   id: { type: String, default: () => new mongoose.Types.ObjectId().toString() },
   type: { type: String, enum: ['multiple_choice', 'true_false', 'short_answer'], default: 'multiple_choice' },
+  points: { type: Number, default: 1 }, // Điểm/trọng số của câu hỏi
   question: { type: String, required: true }, // Nội dung câu hỏi (hỗ trợ KaTeX)
   options: [{ type: String }], // Lựa chọn trắc nghiệm hoặc 4 ý đúng/sai
   correctOption: { type: Number, default: 0 }, // Index đáp án đúng của trắc nghiệm
@@ -111,6 +112,7 @@ const submissionSchema = new mongoose.Schema({
     }
   ],
   score: { type: Number, required: true },
+  totalPoints: { type: Number, default: 0 },
   totalQuestions: { type: Number, required: true },
   submittedAt: { type: Date, default: Date.now }
 });
@@ -774,6 +776,7 @@ app.get('/api/exams', async (req, res) => {
 
     const data = exams.map((exam) => ({
       ...exam,
+      totalPoints: Math.round((exam.questions || []).reduce((sum, question) => sum + normalizePoints(question.points), 0) * 100) / 100,
       questions: (exam.questions || []).map((question) => (admin ? question : sanitizeQuestion(question)))
     }));
 

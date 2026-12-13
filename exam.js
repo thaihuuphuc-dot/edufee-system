@@ -2,6 +2,13 @@ const QUESTION_TYPES = ['multiple_choice', 'true_false', 'short_answer'];
 
 const normalize = (value) => String(value ?? '').trim().toLowerCase().replace(/\s+/g, '');
 
+const normalizePoints = (value) => {
+  const points = Number(value);
+  return Number.isFinite(points) && points > 0 ? Math.round(points * 100) / 100 : 1;
+};
+
+const getQuestionPoints = (question) => normalizePoints(question?.points);
+
 const getCorrectStatements = (question) => {
   if (Array.isArray(question.correctAnswers) && question.correctAnswers.length === 4) {
     return question.correctAnswers;
@@ -46,9 +53,16 @@ const gradeExam = (questions, answers) => {
     };
   });
 
+  const earned = gradedAnswers.reduce(
+    (sum, answer, questionIndex) => sum + (answer.isCorrect ? getQuestionPoints(questions[questionIndex]) : 0),
+    0
+  );
+  const totalPoints = (questions || []).reduce((sum, question) => sum + getQuestionPoints(question), 0);
+
   return {
     answers: gradedAnswers,
-    score: gradedAnswers.filter((answer) => answer.isCorrect).length,
+    score: Math.round(earned * 100) / 100,
+    totalPoints: Math.round(totalPoints * 100) / 100,
     totalQuestions: (questions || []).length
   };
 };
@@ -87,6 +101,7 @@ const normalizeQuestions = (questions) => {
     cleaned.push({
       id: raw.id ? String(raw.id) : undefined,
       type,
+      points: normalizePoints(raw.points),
       question: String(raw.question).trim(),
       options,
       correctOption,
@@ -106,6 +121,7 @@ const normalizeQuestions = (questions) => {
 const sanitizeQuestion = (question) => ({
   id: question.id,
   type: question.type,
+  points: question.points,
   question: question.question,
   options: Array.isArray(question.options) ? question.options : [],
   geogebraId: question.geogebraId || '',
@@ -122,6 +138,7 @@ module.exports = {
   gradeExam,
   isAnswerCorrect,
   normalizeDurationMinutes,
+  normalizePoints,
   normalizeQuestions,
   sanitizeQuestion
 };

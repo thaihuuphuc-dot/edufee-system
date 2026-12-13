@@ -9,6 +9,7 @@ import { parseLatexExam } from '../lib/latex-import';
 const newQuestion = () => ({
   id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
   type: 'multiple_choice',
+  points: 1,
   question: '',
   options: ['', '', '', ''],
   correctOption: 0,
@@ -39,6 +40,9 @@ export default function TestManager({ adminToken }) {
   const [latexOpen, setLatexOpen] = useState(false);
   const [latexText, setLatexText] = useState('');
   const [importMessage, setImportMessage] = useState('');
+  const [submissions, setSubmissions] = useState([]);
+  const [loadingSubmissions, setLoadingSubmissions] = useState(true);
+  const [openScores, setOpenScores] = useState(null);
   const formRef = useRef(null);
 
   const authHeaders = {
@@ -59,11 +63,33 @@ export default function TestManager({ adminToken }) {
     }
   };
 
+  const fetchSubmissions = async () => {
+    setLoadingSubmissions(true);
+    try {
+      const res = await fetch('/api/submissions', { headers: { Authorization: `Bearer ${adminToken}` } });
+      const result = await res.json();
+      if (result.success) setSubmissions(result.data || []);
+    } catch (err) {
+      console.error('Lỗi khi tải bảng điểm:', err);
+    } finally {
+      setLoadingSubmissions(false);
+    }
+  };
+
   useEffect(() => {
     fetchExams();
+    fetchSubmissions();
   }, []);
 
   const setField = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
+
+  const formatPoints = (value) => Number(Number(value || 0).toFixed(2));
+  const examTotalPoints = (exam) => formatPoints(
+    exam.totalPoints ?? (exam.questions || []).reduce((sum, question) => sum + (Number(question.points) || 1), 0)
+  );
+  const submissionsFor = (examId) => submissions.filter(
+    (submission) => String(submission.examId?._id || submission.examId) === String(examId)
+  );
 
   const updateQuestion = (index, updater) => {
     setForm((prev) => {
@@ -187,6 +213,7 @@ export default function TestManager({ adminToken }) {
       questions: (exam.questions || []).map((question, index) => ({
         id: question.id || `${Date.now()}-${index}`,
         type: question.type || 'multiple_choice',
+        points: Number(question.points) || 1,
         question: question.question || '',
         options: question.options?.length === 4 ? [...question.options] : ['', '', '', ''],
         correctOption: Number(question.correctOption) || 0,
@@ -213,6 +240,7 @@ export default function TestManager({ adminToken }) {
       const result = await res.json();
       if (!res.ok || !result.success) throw new Error(result.message || 'Xóa thất bại.');
       setExams((prev) => prev.filter((item) => (item._id || item.id) !== examId));
+      setSubmissions((prev) => prev.filter((submission) => String(submission.examId?._id || submission.examId) !== String(examId)));
       if (editingId === examId) resetForm();
     } catch (err) {
       alert(err.message);
@@ -376,7 +404,7 @@ export default function TestManager({ adminToken }) {
           <div className="space-y-3 border-t border-slate-100 dark:border-slate-800 pt-3">
             <div className="flex justify-between items-center">
               <label className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                ❓ Câu hỏi ({form.questions.length} câu)
+                ❓ Câu hỏi ({form.questions.length} câu · {formatPoints(form.questions.reduce((sum, question) => sum + (Number(question.points) || 1), 0))} điểm)
               </label>
               <button
                 type="button"
@@ -411,6 +439,17 @@ export default function TestManager({ adminToken }) {
                       <option value="true_false">Đúng / Sai</option>
                       <option value="short_answer">Điền đáp số</option>
                     </select>
+                    <label className="flex items-center gap-1 font-semibold text-slate-600 dark:text-slate-400">
+                      Điểm
+                      <input
+                        type="number"
+                        min="0.1"
+                        step="0.5"
+                        value={question.points ?? 1}
+                        onChange={(e) => handleQuestionField(qIdx, 'points', e.target.value)}
+                        className="w-16 px-1.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                      />
+                    </label>
                     <button
                       type="button"
                       onClick={() => setGeometryTarget(qIdx)}
@@ -616,36 +655,106 @@ export default function TestManager({ adminToken }) {
           <div className="space-y-3">
             {exams.map((exam) => {
               const examId = exam._id || exam.id;
+              const totalPoints = examTotalPoints(exam);
+              const rows = submissionsFor(examId);
+              const average = rows.length
+                ? formatPoints(rows.reduce((sum, row) => sum + Number(row.score || 0), 0) / rows.length)
+                : 0;
               return (
-                <div key={examId} className="bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/60 text-sm flex flex-wrap justify-between items-center gap-3">
-                  <div>
-                    <span className="text-xs bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full font-semibold mr-2 border border-blue-200 dark:border-blue-800">
-                      Lớp {exam.grade}
-                    </span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-100">{exam.title}</span>
-                    <span className="text-xs text-indigo-600 dark:text-indigo-400 font-medium ml-2">
-                      ({exam.questions?.length || 0} câu)
-                    </span>
-                    {exam.description && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{exam.description}</p>
-                    )}
+                <div key={examId} className="bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700/60 text-sm">
+                  <div className="p-3.5 flex flex-wrap justify-between items-center gap-3">
+                    <div>
+                      <span className="text-xs bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full font-semibold mr-2 border border-blue-200 dark:border-blue-800">
+                        Lớp {exam.grade}
+                      </span>
+                      <span className="font-semibold text-slate-800 dark:text-slate-100">{exam.title}</span>
+                      <span className="text-xs text-indigo-600 dark:text-indigo-400 font-medium ml-2">
+                        ({exam.questions?.length || 0} câu · {totalPoints} điểm)
+                      </span>
+                      {exam.description && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{exam.description}</p>
+                      )}
+                      {rows.length > 0 && (
+                        <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1">
+                          📊 {rows.length} bài nộp · Trung bình {average}/{totalPoints} điểm
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setOpenScores(openScores === examId ? null : examId)}
+                        className="px-3 py-1 bg-indigo-100 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-200 dark:hover:bg-indigo-900/60 rounded-lg text-xs font-semibold transition border border-indigo-200 dark:border-indigo-800/60"
+                      >
+                        📊 Bảng điểm ({rows.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleEdit(exam)}
+                        className="px-3 py-1 bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 hover:bg-amber-200 dark:hover:bg-amber-900/60 rounded-lg text-xs font-semibold transition border border-amber-200 dark:border-amber-800/60 flex items-center gap-1"
+                      >
+                        <Pencil className="w-3 h-3" /> Sửa
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(exam)}
+                        className="px-3 py-1 bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-200 dark:hover:bg-rose-900/60 rounded-lg text-xs font-semibold transition border border-rose-200 dark:border-rose-800/60 flex items-center gap-1"
+                      >
+                        <Trash2 className="w-3 h-3" /> Xóa
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleEdit(exam)}
-                      className="px-3 py-1 bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 hover:bg-amber-200 dark:hover:bg-amber-900/60 rounded-lg text-xs font-semibold transition border border-amber-200 dark:border-amber-800/60 flex items-center gap-1"
-                    >
-                      <Pencil className="w-3 h-3" /> Sửa
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(exam)}
-                      className="px-3 py-1 bg-rose-100 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-200 dark:hover:bg-rose-900/60 rounded-lg text-xs font-semibold transition border border-rose-200 dark:border-rose-800/60 flex items-center gap-1"
-                    >
-                      <Trash2 className="w-3 h-3" /> Xóa
-                    </button>
-                  </div>
+
+                  {openScores === examId && (
+                    <div className="border-t border-slate-200 dark:border-slate-700/60 p-3.5 space-y-2">
+                      <div className="flex justify-between items-center">
+                        <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Bảng điểm bài nộp</span>
+                        <button
+                          type="button"
+                          onClick={fetchSubmissions}
+                          className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                        >
+                          🔄 Tải lại
+                        </button>
+                      </div>
+                      {loadingSubmissions ? (
+                        <div className="text-xs text-slate-400 italic">Đang tải...</div>
+                      ) : rows.length === 0 ? (
+                        <div className="text-xs text-slate-400 italic">Chưa có học sinh nào nộp bài kiểm tra này.</div>
+                      ) : (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead className="text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+                              <tr>
+                                <th className="py-1.5 pr-3">Học sinh</th>
+                                <th className="py-1.5 pr-3">Điểm</th>
+                                <th className="py-1.5 pr-3">Câu đúng</th>
+                                <th className="py-1.5">Nộp lúc</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-200 dark:divide-slate-700/60">
+                              {rows.map((row) => {
+                                const rowTotal = Number(row.totalPoints) || row.totalQuestions || 0;
+                                const correctCount = (row.answers || []).filter((answer) => answer.isCorrect).length;
+                                return (
+                                  <tr key={row._id} className="text-slate-700 dark:text-slate-300">
+                                    <td className="py-1.5 pr-3 font-bold text-slate-900 dark:text-slate-100">{row.studentName}</td>
+                                    <td className="py-1.5 pr-3 font-bold text-indigo-600 dark:text-indigo-400">
+                                      {formatPoints(row.score)}/{formatPoints(rowTotal)}
+                                    </td>
+                                    <td className="py-1.5 pr-3">{correctCount}/{row.totalQuestions}</td>
+                                    <td className="py-1.5 text-slate-500 dark:text-slate-400">
+                                      {new Date(row.submittedAt).toLocaleString('vi-VN')}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}

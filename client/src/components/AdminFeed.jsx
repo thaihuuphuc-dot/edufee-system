@@ -556,7 +556,8 @@ const AdminFeed = ({ adminToken }) => {
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                   {submissions.map((sub, i) => {
-                    const percent = sub.totalQuestions > 0 ? Math.round((sub.score / sub.totalQuestions) * 100) : 0;
+                    const totalPoints = Number(sub.totalPoints) || sub.totalQuestions || 0;
+                    const percent = totalPoints > 0 ? Math.round((sub.score / totalPoints) * 100) : 0;
                     return (
                       <tr key={sub._id || i} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
                         <td className="p-3.5 font-medium">{i + 1}</td>
@@ -565,7 +566,7 @@ const AdminFeed = ({ adminToken }) => {
                           {sub.examId?.title || 'Đề đã bị xóa'}
                         </td>
                         <td className="p-3.5 font-bold text-indigo-600 dark:text-indigo-400">
-                          {sub.score}/{sub.totalQuestions}
+                          {sub.score}/{totalPoints} điểm
                         </td>
                         <td className="p-3.5">
                           <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${

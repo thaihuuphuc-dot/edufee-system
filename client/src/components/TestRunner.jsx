@@ -81,6 +81,8 @@ export default function TestRunner({ questions = [], examId, examTitle = '', dur
   const reviewQuestions = result?.review || questions;
   const answeredCount = questions.filter((question, idx) => isAnswerComplete(question, userAnswers[question.id || question._id || idx])).length;
   const allAnswered = answeredCount === questions.length;
+  const resultTotalPoints = Number(result?.totalPoints) || Number(result?.totalQuestions) || 0;
+  const resultCorrectCount = (result?.answers || []).filter((answer) => answer.isCorrect).length;
 
   const handleSelect = (questionId, value) => {
     if (locked) return;
@@ -182,8 +184,9 @@ export default function TestRunner({ questions = [], examId, examTitle = '', dur
       {result && (
         <div className={`rounded-xl p-4 border ${result.score === result.totalQuestions ? 'bg-emerald-50 border-emerald-300 dark:bg-emerald-950/40 dark:border-emerald-700' : 'bg-indigo-50 border-indigo-300 dark:bg-indigo-950/40 dark:border-indigo-700'}`}>
           <p className="font-bold text-slate-900 dark:text-slate-100">
-            ✅ Đã nộp bài của {result.studentName}: {result.score}/{result.totalQuestions} câu đúng
-            {result.totalQuestions > 0 && ` (${Math.round((result.score / result.totalQuestions) * 100)}%)`}
+            ✅ Đã nộp bài của {result.studentName}: {result.score}/{resultTotalPoints} điểm
+            {resultTotalPoints > 0 && ` (${Math.round((result.score / resultTotalPoints) * 100)}%)`}
+            {result.totalQuestions > 0 && ` · ${resultCorrectCount}/${result.totalQuestions} câu đúng`}
           </p>
           <button
             type="button"
